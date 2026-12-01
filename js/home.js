@@ -139,7 +139,13 @@ const Home = {
         if (lastMs && now >= lastMs) goTxt = `${Ico('alert')} 막차 시간(${U.hm(plan.lastLeaveAt)})이 지났어요 · 택시 등 다른 길을 찾아 주세요`;
         else if (lastMs) goTxt = `${Ico('alarm')} 막차까지 ${U.durLabel(Math.max(1, Math.round((lastMs - now) / 60000)))} · 지금 나가면 집 ${homeAtNow ? U.hm(homeAtNow) : ''}`;
         else goTxt = `${Ico('home')} 지금 나가면 집 도착 ${homeAtNow ? U.hm(homeAtNow) : '--:--'}`;
-      } else goTxt = `${Ico('clock')} 약속 중이에요`;
+      } else {
+        // 아직 끝나기 전인데 막차 마감이 지났거나(약속이 늘어남) 끝나기 전에 나서야 할 때 (12-02 점검 M22)
+        const lt = Planner.lastTrainState(plan, now);
+        if (lt && lt.kind === 'gone') goTxt = `${Ico('alert')} 막차 시간(${U.hm(plan.lastLeaveAt)})이 지났어요 · 택시 등 다른 길을 찾아 주세요`;
+        else if (lt && lt.kind === 'early') goTxt = `${Ico('alarm')} 막차까지 ${U.durLabel(lt.min)} · 끝나기 전에 나서야 해요`;
+        else goTxt = `${Ico('clock')} 약속 중이에요`;
+      }
     }
     else if (moving && hasLeft) goTxt = Ico('walk') + ' 이동 중이에요';
     else if (moving) {

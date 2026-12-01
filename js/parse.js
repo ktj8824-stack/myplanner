@@ -257,8 +257,9 @@ const Parse = {
       out.time = times[0] ? times[0].hm : '';
       out.place = this.findPlace(t);
       out.title = this.findTitle(t, out.place, 'event') || '일정';
-      const early = t.match(/(\d{1,2})\s*분\s*(?:전|일찍)\s*(?:까지)?\s*(?:도착|내원|방문|와|오|입실|입장)/);
-      if (early) out.bufferMin = Math.min(60, +early[1]);
+      // '진료 30분 전까지 신관 1층 접수' · '1시간 전 도착' 처럼 사이에 낱말이 끼거나 '시간'으로 쓴 것도 (12-02 점검 M21)
+      const early = t.match(/(\d{1,2})\s*(분|시간)\s*(?:전|일찍)\s*(?:까지)?[^.\n]{0,14}?(?:도착|내원|방문|와|오|입실|입장|접수)/);
+      if (early) out.bufferMin = Math.min(60, early[2] === '시간' ? +early[1] * 60 : +early[1]);
       if (out.place) out.found.push(`장소 ${out.place}`);
       if (out.time) out.found.push(`${out.time} 도착`);
       if (out.bufferMin) out.found.push(`${out.bufferMin}분 일찍 도착`);

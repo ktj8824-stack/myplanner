@@ -265,6 +265,17 @@ const Planner = {
   },
 
   /** 앞 일정이 끝나야 나갈 수 있어 늦는 경우 한 줄: '앞 약속 끝(13:20) 바로 나가면 14:15 도착 · 약속보다 15분 늦어요' */
+  /** 약속 중 막차 상태 (12-02 점검 M22) — 막차 알람은 11/24에 없앴으니 홈 카드가 대신 알려야 함
+   *  'gone': 막차 마감(lastLeaveAt)이 지남 · 'early': 약속이 끝나기 전에 나서야 하고 마감까지 1시간 안 · null: 해당 없음 */
+  lastTrainState(plan, now) {
+    const last = plan && plan.lastLeaveAt ? plan.lastLeaveAt.getTime() : 0;
+    if (!last) return null;
+    const t = now instanceof Date ? now.getTime() : now;
+    if (t >= last) return { kind: 'gone', min: 0 };
+    const homeDep = plan.homeDepartAt ? plan.homeDepartAt.getTime() : 0;
+    if (homeDep && last < homeDep && last - t <= 60 * 60000) return { kind: 'early', min: Math.max(1, Math.round((last - t) / 60000)) };
+    return null;
+  },
   chainLateLine(plan, s) {
     if (!plan || !plan.prevEndAt || !(plan.lateMin > 0)) return '';
     const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
