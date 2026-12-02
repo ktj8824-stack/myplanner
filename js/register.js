@@ -9,7 +9,7 @@ const Register = {
   accessOpts: [],   // 역·공항까지 경로 후보
   loading: false,
 
-  QUICK: ['출근', '회의', '미팅', '병원', '약속', '등교', '여행', '면접'],
+  QUICK: ['출근', '회의', '미팅', '병원', '약속', '모임', '골프', '등교', '여행', '면접'],
 
   render(params = {}) {
     this._seq = (this._seq || 0) + 1; // 이전 화면에서 찾던 경로 결과는 버림
@@ -571,7 +571,10 @@ const Register = {
 
   quick(q) {
     const el = document.getElementById('rTitle');
-    this.d.title = this.d.title ? this.d.title : q;
+    const name = q === '골프' ? '골프 라운딩' : q;   // 12/02 모임·골프 추가
+    this.d.title = this.d.title ? this.d.title : name;
+    // 골프장은 대부분 차로 감 → 이동 수단을 직접 고르지 않았으면 자가용으로
+    if (q === '골프' && !this.d.modeSet && this.d.mode === 'transit') { if (el) el.value = this.d.title; return this.set('mode', 'car'); }
     if (el) el.value = this.d.title;
     if (q === '출근' || q === '등교') {
       if (this.d.repeat.type === 'none') this.d.repeat = { type: 'weekdays', days: [], until: '', skipHolidays: true };

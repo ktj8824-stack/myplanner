@@ -1098,8 +1098,8 @@ p.small a[href] { display: inline-block; padding: 12px 2px; margin: -12px 0; }
 /* ---------- 일정 추가 한 줄씩 (11-24) ---------- */
 .title-row { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .kind-btn { width: auto; padding: 0 14px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
-.kind-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 6px; min-width: 140px; }
-.kind-menu button { display: block; width: 100%; text-align: left; padding: 11px 14px; border-radius: 10px; font-size: 16px; font-weight: 600; }
+.kind-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 6px; min-width: 220px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; }
+.kind-menu button { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: 16px; font-weight: 600; }
 .kind-menu button:active { background: var(--fill); }
 .origin-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 .origin-row button { height: 56px; border-radius: 14px; background: var(--fill); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
