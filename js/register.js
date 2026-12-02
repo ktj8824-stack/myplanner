@@ -256,6 +256,13 @@ const Register = {
     m.id = 'kindMenu'; m.className = 'kind-menu'; m.setAttribute('role', 'listbox');
     m.innerHTML = this.QUICK.map(q => `<button type="button" role="option" onclick="document.getElementById('kindMenu').remove();Register.quick('${q}')">${q}</button>`).join('');
     btn.parentElement.appendChild(m);
+    // 종류가 10개(모임·골프 추가)라 아래쪽 '저장하고 알람 켜기' 버튼에 마지막 줄이 가려짐 → 다 보이게 살짝 올림 (12/02)
+    try {
+      const bar = document.querySelector('.save-bar, .cta-bar, .bottom-bar, .fixed-bottom');
+      const limit = bar ? bar.getBoundingClientRect().top - 8 : window.innerHeight - 100;
+      const over = m.getBoundingClientRect().bottom - limit;
+      if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' });
+    } catch (e) {}
     setTimeout(() => document.addEventListener('click', function off(e) {
       if (!m.contains(e.target) && e.target !== btn) { m.remove(); document.removeEventListener('click', off, true); }
     }, true), 0);
