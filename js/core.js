@@ -187,6 +187,7 @@ const State = {
       localStorage.setItem('mp_schedules', JSON.stringify(this.schedules));
       localStorage.setItem('mp_settings', JSON.stringify(this.settings));
     } catch (e) { U.toast('저장 공간이 부족해요.'); }
+    if (typeof Cloud !== 'undefined' && Cloud.notePrefs) Cloud.notePrefs();   // 집·자주 가는 곳 등이 바뀌면 계정에도 (12/02)
   },
   get(id) { return this.schedules.find(s => s.id === id); },
   /** 사용자가 바꾼 일정 저장 → 로그인 상태면 서버에도 올림 (공유받은 일정은 내 폰에만) */

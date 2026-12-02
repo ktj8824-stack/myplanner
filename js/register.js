@@ -626,7 +626,7 @@ const Register = {
     }
     if (k === 'date' || k === 'arriveBy') {
       // 자가용·택시는 도착 시각 기준 예측이라 다시 조회
-      if (['car', 'taxi'].includes(this.d.mode)) { this.d.route = null; this.opts = []; return this.fetchRoutes(); }
+      if (['car', 'taxi'].includes(this.d.mode)) { this.d.route = null; this.opts = []; this.draw(); return this.fetchRoutes(); }   // 12/02: 먼저 다시 그려야 날짜 칸이 바로 바뀜 (경로 조회가 끝날 때까지 '내일 12월 3일'로 남던 문제)
     }
     this.draw();
   },
