@@ -97,5 +97,14 @@ const row = (data, extra = {}) => ({ owner_id: 'me', id: data.id, data, deleted:
   await c.Cloud.sync();
   assert.strictEqual(c.server[0].data.arriveBy, '06:00');
   console.log('✓ 예전 동기화 기록 호환');
+  // 8) 오랜만에 열어 여러 곳이 동시에 토큰을 새로 받아도 한 번만 받음 (같은 토큰 두 번 쓰면 로그인이 끊김 — 12/02)
+  c = make(); signIn(c, { id: 'me' }, Date.now() - 1000);
+  let n = 0; const f0 = c.fetch;
+  c.fetch = async (url, o) => url.includes('grant_type=refresh_token')
+    ? (n++, await null, { ok: true, status: 200, json: async () => ({ access_token: 'a2', refresh_token: 'r2', expires_in: 3600 }) }) : f0(url, o);
+  const toks = await Promise.all([c.Cloud._token(), c.Cloud._token(), c.Cloud._token()]);
+  assert.strictEqual(n, 1); assert.deepStrictEqual(toks, ['a2', 'a2', 'a2']);
+  assert.ok(c.Cloud.isSignedIn());
+  console.log('✓ 토큰 새로 받기는 한 번만');
   console.log('동기화 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });

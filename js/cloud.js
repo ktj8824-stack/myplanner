@@ -106,10 +106,7 @@ const Cloud = {
         this._save(data);
         this.status = 'synced';
         U.toast('로그인했어요');
-        await this.sync();
-        // 이용권(광고 여부)·포인트를 바로 반영
-        if (typeof Pro !== 'undefined') Pro.refresh();
-        if (typeof Points !== 'undefined') Points.refresh();
+        this._afterLogin();
       } catch (e) { U.toast('카카오 로그인 실패: ' + (e.message || e)); }
       return;
     }
@@ -188,11 +185,7 @@ const Cloud = {
       if (s && s.user && !s.user.name && name) { s.user.name = name; localStorage.setItem(this.SESSION_KEY, JSON.stringify(s)); }
       this.status = 'synced';
       U.toast('로그인했어요');
-      await this.sync();
-      if (typeof Pro !== 'undefined') Pro.refresh();
-      if (typeof Points !== 'undefined') Points.refresh();
-      if (typeof StartScreen !== 'undefined' && typeof App !== 'undefined' && App.current === 'start') { StartScreen.seen(); App.navigate(StartScreen.next()); }
-      else if (typeof App !== 'undefined' && App.refresh) App.refresh();
+      this._afterLogin();
     } catch (e) {
       const msg = String((e && (e.message || e.code)) || e || '');
       if (/cancel|1001/i.test(msg)) U.toast('Apple 로그인을 취소했어요');
@@ -260,17 +253,39 @@ const Cloud = {
     } catch (e) { return false; }
   },
 
+  /** 로그인 직후: 지금 보고 있는 화면(포인트·마이 등)을 로그인한 모습으로 바로 다시 그림.
+   *  동기화는 뒤에서 (동기화가 늦거나 실패해도 '로그인 실패'로 보이지 않게) — 12/02 포인트 화면이 계속 '로그인하세요'로 남던 문제 */
+  _afterLogin() {
+    const redraw = () => {
+      if (typeof App === 'undefined') return;
+      if (typeof StartScreen !== 'undefined' && App.current === 'start') { StartScreen.seen(); App.navigate(StartScreen.next()); }
+      else if (App.current) App.navigate(App.current, App.params || {});
+    };
+    redraw();
+    if (typeof Pro !== 'undefined') Pro.refresh();
+    if (typeof Points !== 'undefined') Promise.resolve(Points.refresh()).then(() => { if (App.current === 'points' || App.current === 'home') redraw(); }).catch(() => {});
+    this.sync().catch(() => {});
+  },
+
   async _token() {
     const s = this.session();
     if (!s) throw new Error('로그인이 필요해요');
     if (Date.now() < s.expires_at - 60000) return s.access_token;
-    try {
-      return this._save(await this._auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token })).access_token;
-    } catch (e) {
-      // 서버가 '이 로그인은 더 못 씀'이라고 답한 경우만 로그아웃 (느린 인터넷·서버 오류로는 로그인 유지)
-      if (e.status === 400 || e.status === 401) { localStorage.removeItem(this.SESSION_KEY); this.status = 'signed_out'; }
-      throw e;
-    }
+    // 앱을 오랜만에 열면 동기화·포인트·이용권 조회가 한꺼번에 토큰을 새로 받으려 함 → 한 번만 받고 같이 씀
+    // (같은 refresh 토큰을 여러 번 쓰면 서버가 '이미 쓴 토큰'으로 보고 로그인을 끊어 버릴 수 있음)
+    if (this._refreshing) return (await this._refreshing).access_token;
+    this._refreshing = (async () => {
+      try {
+        return this._save(await this._auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token }));
+      } catch (e) {
+        // 서버가 '이 로그인은 더 못 씀'이라고 답한 경우만 로그아웃 (느린 인터넷·서버 오류로는 로그인 유지)
+        // 다른 곳에서 이미 새 토큰을 받아 둔 경우(세션이 바뀜)는 로그아웃하지 않음
+        const now = this.session();
+        if ((e.status === 400 || e.status === 401) && now && now.refresh_token === s.refresh_token) { localStorage.removeItem(this.SESSION_KEY); this.status = 'signed_out'; }
+        throw e;
+      } finally { this._refreshing = null; }
+    })();
+    return (await this._refreshing).access_token;
   },
 
   async _api(path, opts = {}) {
