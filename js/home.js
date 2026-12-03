@@ -37,13 +37,13 @@ const Home = {
       ${typeof AutoNav !== 'undefined' && AutoNav.homeCardHtml ? AutoNav.homeCardHtml() : ''}
       ${this.snoozeStrip()}
       ${next ? this.nextCard(next) : this.emptyCard()}
+      ${next ? this.dayStrip(next.s.date, 'home') : ''}
       <div id="notes" class="notes">
         <div id="permNotice"></div>
         ${next ? this.prepTip(next.s) : ''}
         ${!State.settings.home ? `<button class="notice" onclick="App.navigate('settings')">${U.icon('home')} 집 주소를 등록하면 출발지가 자동으로 들어가요</button>` : ''}
         ${typeof AutoNav !== 'undefined' && AutoNav.promoHtml ? AutoNav.promoHtml() : ''}
       </div>
-      <div id="alarmLine"></div>
 
       <div class="acts">
         <button class="act" onclick="App.navigate('register')"><span class="ic-box bg-blue"><img src="img/icons/register.png" alt=""></span><b>일정 추가</b><small>도착 시간만 넣으면 끝</small></button>
@@ -66,7 +66,7 @@ const Home = {
       ${Briefing.card()}
     `);
     this.foldNotes();
-    this.checkPermission().then(ok => { this.foldNotes(); if (ok && up.length) this.alarmLine(); });
+    this.checkPermission().then(() => this.foldNotes());   // 12/03: 아래 '예약된 알람 N개' 줄은 없애고 그 자리에 하루 동선 띠
     if (next) Bus.renderInto('heroBus', next.s, next.plan);
   },
 
@@ -257,6 +257,21 @@ const Home = {
     return `<div class="snz-strip">${Ico('alarm')}<span><b>${U.hm(new Date(v.at))}</b> 알림 예정${v.title ? ' · ' + U.esc(v.title) : ''}</span>${Alarm.canCancelSnooze() ? `<button onclick="Alarm.cancelSnooze().then(()=>Home.render())">끄기</button>` : ''}</div>`;
   },
 
+  /** 하루 동선 띠 (12/03): 그날 일정들을 시간순으로 한 줄 미리 보여 주고, 누르면 하루 동선 화면.
+      홈(다음 일정 카드 아래)·일정 화면·캘린더에서 같이 씀 */
+  dayStrip(ymd, from) {
+    if (!ymd) return '';
+    const list = State.byDate(ymd);
+    if (!list.length) return '';
+    const d = new Date(ymd + 'T00:00:00'), diff = Math.round((d - new Date(U.today() + 'T00:00:00')) / 86400000), lbl = ['오늘', '내일', '모레'][diff] || '';
+    const when = `${d.getMonth() + 1}월 ${d.getDate()}일 (${U.DOW[d.getDay()]})`;
+    const stops = list.slice(0, 4).map(s => `<span><b>${U.esc(s.arriveBy || (s.trip && s.trip.departTime) || '')}</b> ${U.esc(String(s.title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim())}</span>`).join('<i>›</i>');   // 괄호 안(장소·티오프)은 빼고 짧게
+    return `<button class="day-strip" onclick="App.navigate('day',{date:'${ymd}',from:'${U.esc(from || 'home')}'})">
+      <span class="ds-ic">${U.icon('map')}</span>
+      <span class="ds-body"><b>하루 동선${lbl ? ' · ' + lbl : ''} <small>${when} · 일정 ${list.length}개</small></b><span class="ds-stops">${stops}${list.length > 4 ? '<i>…</i>' : ''}</span></span>
+      <span class="chev">›</span></button>`;
+  },
+
   /** 알람이 실제로 어디까지 맞춰져 있는지 한 줄 */
   async alarmLine() {
     const el = document.getElementById('alarmLine');
@@ -320,7 +335,7 @@ const CalendarView = {
       ${view === 'month' ? `
       <div class="sec-row"><h2 class="sec">${U.dateLabel(this.selected)}${Recur.holiday(this.selected) ? ` <span class="holiday">${Recur.holiday(this.selected)}</span>` : ''}</h2>
         <button class="btn small primary" onclick="App.navigate('register',{date:'${this.selected}'})">＋ 추가</button></div>
-      ${list.length > 1 ? `<button class="notice" onclick="App.navigate('day',{date:'${this.selected}',from:'calendar'})">${Ico('calendar')} 이 날 일정 ${list.length}개 · 하루 동선 보기</button>` : ''}
+      ${list.length > 1 ? this.dayStrip(this.selected, 'calendar') : ''}
       <div class="list">${list.length ? list.map(s => Home.row(s)).join('') : `<button class="empty-add" onclick="App.navigate('register',{date:'${this.selected}'})"><b>이 날은 일정이 없어요</b><small>눌러서 ${isToday ? '오늘' : U.dateLabel(this.selected).split(' · ')[0]} 일정 추가</small></button>`}</div>` : ''}
     `);
   },
