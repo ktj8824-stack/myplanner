@@ -298,9 +298,9 @@ const Register = {
     const d = this.d, picked = Number(d.stayMin) > 0 ? Number(d.stayMin) : 0, auto = Planner.KIND_STAY[d.kind] || Planner.DEFAULT_STAY;
     const end = d.arriveBy ? Planner.hmAdd(d.arriveBy, picked || auto) : '';
     return `<label class="lbl">머무는 시간 <small class="muted">${picked ? `· ${end}까지` : `· 안 고르면 ${this.durShort(auto)}${end ? ` (${end}까지)` : ''}`}</small></label>
-      <div class="seg one-row">${this.STAYS.map(v => `<button class="${picked === v ? 'on' : ''}" onclick="Register.setStay(${v})">${this.durShort(v)}</button>`).join('')}</div>`;
+      <div class="seg one-row">${this.STAYS.map(v => `<button class="${picked === v ? 'on' : ''}" onclick="Register.setStayMin(${v})">${this.durShort(v)}</button>`).join('')}</div>`;
   },
-  setStay(v) { this.d.stayMin = Number(this.d.stayMin) === v ? 0 : v; this.draw(); },
+  setStayMin(v) { this.d.stayMin = Number(this.d.stayMin) === v ? 0 : v; this.draw(); },
   /** 골프: 티오프 · 라운딩 전/후 식사 → 약속(도착) 시간 자동 */
   golfForm() {
     const d = this.d, g = d.golf, end = Planner.endHM(d);
