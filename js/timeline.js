@@ -72,7 +72,7 @@ const Timeline = {
               <div class="tl-dot"></div>
               <div class="tl-body"><b>${U.esc(it.title)}</b>${it.detail ? `<small>${U.esc(it.detail)}</small>` : ''}
                 ${it.step && it.step.way ? `<small>${U.esc(it.step.way)} 방면</small>` : ''}</div>
-            </div>`).join('')}
+            </div>${it.kind === 'depart' ? this.departNavBtn(s) : ''}`).join('')}
         </div>
       </div>
 
@@ -207,6 +207,13 @@ const Timeline = {
       if (Recur.occursOn(b, d)) { App.navigate('timeline', { id: b.id + '@' + d }); return; }
     }
     U.toast(dir > 0 ? '다음 회차가 없어요.' : '이전 회차가 없어요.');
+  },
+
+  /** 출발 줄 바로 밑 길안내 버튼 (하루 동선과 같은 모양, 12/03) — 수단·선호 내비에 맞춰 */
+  departNavBtn(s) {
+    if (s._shared && !s.dest) return '';
+    const n = DayView.navLabel({ s });
+    return `<button class="dv-nav on" onclick="${n.app === 'kakaot' ? "Routes.openNav('kakaot')" : `Timeline.nav('${n.app}')`}">${n.icon} ${n.text} ›</button>`;
   },
 
   /** 화면에 보일 타임라인 줄 (12/03): 자가용은 '출발' 줄에 운전 시간을 붙이고, 같은 시각의 '자가용' 줄과 '주차 후 이동' 줄은 뺌.
