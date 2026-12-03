@@ -11,6 +11,7 @@ const Cloud = {
   SESSION_KEY: 'mp_cloud_session',
   DIRTY_KEY: 'mp_sync_dirty',      // 아직 못 올린 내 변경 { id: { at, del } } (로그아웃 중에도 기록)
   LAST_KEY: 'mp_sync_last',
+  OWNER_KEY: 'mp_data_owner',     // 이 폰의 일정이 어느 계정 것인지 (다른 계정으로 로그인하면 섞지 않게 — 12/04)
   status: 'off',                   // off | signed_out | syncing | synced | offline | error | no_server
   families: [],                    // [{ id, name, invite_code, members: [{ user_id, display_name, role }] }]
   shares: [],                      // 내가 보낸 공유 [{ schedule_id, target_id }]
@@ -451,6 +452,15 @@ const Cloud = {
     const firstTime = !localStorage.getItem(this.LAST_KEY);
     let changed = false;
     if (!me) throw new Error('로그인 정보를 다시 확인하는 중이에요');
+    // 이 폰의 일정이 다른 계정 것이면(카카오로 쓰다가 Apple로 로그인 등) 새 계정에 올리지 않고 폰에서 치움.
+    // 앞 계정 일정은 서버에 그대로 있어서 그 계정으로 다시 로그인하면 돌아와요. 로그인 없이 쓰던 일정(주인 없음)은 처음 로그인한 계정으로 올려요
+    const owner = localStorage.getItem(this.OWNER_KEY);
+    if (owner && owner !== me) {
+      State.schedules = State.schedules.filter(s => s.demo);
+      this._setDirty({});
+      changed = true;
+    }
+    localStorage.setItem(this.OWNER_KEY, me);
     const mine = rows.filter(r => r.owner_id === me);
     const dirty = this._dirty();
     let dirtyChanged = false;
