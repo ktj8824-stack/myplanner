@@ -32,6 +32,11 @@ jobs:
           APP_DIR: ${{ github.workspace }}
           MP_VERSION: ${{ inputs.version }}
         run: bash scripts/setup-ios.sh
+      - name: 플러그인 최소 iOS 버전 맞추기 (카카오 SDK 가 iOS 15 이상을 요구 — 새 Xcode 는 엄격하게 검사)
+        run: |
+          for f in $(grep -l -E '\.iOS\(\.v1[34]\)' $(find node_modules -name Package.swift -not -path '*/.build/*' 2>/dev/null) 2>/dev/null); do
+            echo "고침: $f"; sed -i '' -E 's/\.iOS\(\.v1[34]\)/.iOS(.v15)/g' "$f"
+          done
       - name: API 키 준비
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
