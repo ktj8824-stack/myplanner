@@ -167,6 +167,20 @@ App.trackViewport = function () {
   vv.addEventListener('resize', set);
   vv.addEventListener('scroll', set);
   set();
+  // 12/03 아이폰(iOS 26) Safari·홈 화면 앱: 자판을 닫은 뒤 아래 메뉴(홈·캘린더…)가 화면 중간에 떠서 같이 올라오던 문제.
+  // 사파리가 보이는 화면 크기를 늦게 되돌리는 버그 → 자판이 닫히면 잠깐 뒤 위치를 다시 계산하게 살짝 흔들어 줌
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.readOnly; };
+  const relayout = () => {
+    if (typing()) return;
+    window.scrollTo(window.scrollX, window.scrollY);
+    [document.getElementById('nav'), ...document.querySelectorAll('.cta-bar')].forEach(el => {
+      if (!el) return;
+      el.style.transform = 'translateZ(0)';
+      requestAnimationFrame(() => { el.style.transform = ''; });
+    });
+  };
+  document.addEventListener('focusout', () => { setTimeout(relayout, 120); setTimeout(relayout, 450); });
+  vv.addEventListener('resize', () => { if (!typing()) setTimeout(relayout, 60); });
 };
 
 const Sheet = {
