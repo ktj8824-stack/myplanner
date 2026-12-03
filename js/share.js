@@ -95,7 +95,7 @@ const Share = {
     const link = { mobileWebUrl: url, webUrl: url };
     return {
       objectType: 'feed',
-      content: { title: `⏰ ${s.title}`, description: desc, imageUrl: this.WEB + 'img/share.jpg', imageWidth: 1200, imageHeight: 630, link },
+      content: { title: `⏰ ${s.title}`, description: desc, imageUrl: this.WEB + 'img/share-m.jpg', imageWidth: 1200, imageHeight: 630, link },
       buttons: [{ title: '일정 받기', link }]
     };
   },
