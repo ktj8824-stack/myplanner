@@ -74,7 +74,7 @@ console.log('✓ 시간 바퀴: 지금+2시간 · 도착+1시간에서 시작');
 
 // 3) M15: 18:50 잠실역 아이 픽업(10분) → 19:30 잠실역 옆 집 저녁 — 집에서 준비 60분이 아니라 잠실역에서 이어서
 State.schedules = [
-  mk('off', '퇴근', '18:20', '', P.office),
+  mk('off', '퇴근', '18:20', '18:30', P.office),   // 12/03: 끝을 안 넣으면 머무는 시간 1시간(19:20)으로 봄
   mk('kid', '아이 픽업', '18:50', '19:00', P.jamsil, { origin: { ...P.office }, prepMin: 0 })
 ];
 const dinner = mk('din', '집 저녁', '19:30', '', P.homeDoor, { route: route(1) });

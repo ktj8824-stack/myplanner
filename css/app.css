@@ -566,10 +566,10 @@ html[data-text="large"] body, html[data-text="xlarge"] body { zoom: var(--zoom);
 .pk-add .btn { height: 46px; flex: none; }
 
 /* 하루 동선 */
-.dv-gap { margin: 2px 0 6px 64px; padding: 8px 12px; border-radius: 12px; background: var(--fill); color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.dv-gap { margin: 2px 0 6px 92px; padding: 8px 12px; border-radius: 12px; background: var(--fill); color: var(--ink-2); font-size: 15px; font-weight: 600; }
 .dv-gap b { color: var(--ink); }
 .dv-gap.bad { background: #FFECEE; color: #C42838; }
-.dv-chain { display: block; margin: 0 0 8px 64px; padding: 8px 12px; border-radius: 12px; background: var(--blue-soft); color: var(--blue-ink); font-size: 15px; font-weight: 700; text-align: left; }
+.dv-chain { display: block; margin: 0 0 8px 92px; padding: 8px 12px; border-radius: 12px; background: var(--blue-soft); color: var(--blue-ink); font-size: 15px; font-weight: 700; text-align: left; }
 .tl-item { cursor: pointer; }
 .tl-item.end .tl-dot { background: var(--navy); opacity: .5; }
 .end-hint { align-self: end; font-size: 13px; color: var(--muted); padding: 0 0 8px 4px; line-height: 1.45; }
@@ -665,12 +665,12 @@ body.has-cta #main { padding-bottom: calc(max(16px, env(safe-area-inset-bottom))
 .now-ask .btn { flex: none; }
 
 /* ---------- 하루 동선: 빈 시간 ---------- */
-.dv-free { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px 58px; padding: 12px 14px; border-radius: 14px; background: var(--blue-soft); }
+.dv-free { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px 92px; padding: 12px 14px; border-radius: 14px; background: var(--blue-soft); }
 .dv-free b { display: block; font-size: 15px; color: #1B64DA; }
 .dv-free small { display: block; font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
 .dv-free .btn { flex: none; background: #fff; color: #1B64DA; }
 .dv-gap .link { padding: 0 0 0 4px; font-size: 13px; }
-.dv-nav { display: block; margin: -2px 0 10px 64px; padding: 7px 12px; border-radius: 10px; background: var(--fill); color: var(--ink-2); font-size: 15px; font-weight: 700; text-align: left; }
+.dv-nav { display: block; margin: -2px 0 10px 92px; padding: 7px 12px; border-radius: 10px; background: var(--fill); color: var(--ink-2); font-size: 15px; font-weight: 700; text-align: left; }
 .dv-nav.on { background: var(--blue); color: #fff; }
 .dv-go { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 800; text-align: left; }
 .dv-go span { display: flex; flex-direction: column; min-width: 0; }
@@ -1098,8 +1098,8 @@ p.small a[href] { display: inline-block; padding: 12px 2px; margin: -12px 0; }
 /* ---------- 일정 추가 한 줄씩 (11-24) ---------- */
 .title-row { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .kind-btn { width: auto; padding: 0 14px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
-.kind-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 6px; min-width: 140px; }
-.kind-menu button { display: block; width: 100%; text-align: left; padding: 11px 14px; border-radius: 10px; font-size: 16px; font-weight: 600; }
+.kind-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 6px; min-width: 220px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; }
+.kind-menu button { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: 16px; font-weight: 600; }
 .kind-menu button:active { background: var(--fill); }
 .origin-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 .origin-row button { height: 56px; border-radius: 14px; background: var(--fill); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
@@ -1115,3 +1115,54 @@ p.small a[href] { display: inline-block; padding: 12px 2px; margin: -12px 0; }
 .seg.one-row button small { display: block; font-size: 10.5px; font-weight: 600; opacity: .7; line-height: 1.1; }
 .seg.one-row button:has(small) { flex-direction: column; gap: 1px; }
 .seg.one-row button { white-space: nowrap; }
+/* 12/02: 장소 검색 + 종류 한 줄, 고른 종류는 버튼 글자로 */
+.title-row .place-btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kind-btn.on { color: var(--navy); background: #E8EEFB; }
+.q.q-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; position: relative; }
+.q.q-row .kind-btn { height: 40px; font-size: 15px; }
+.kind-menu button.on { background: var(--navy); color: #fff; }
+/* 12/03 두 번 눌러 확대 막기 (확대된 뒤 안 돌아오던 문제) */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+/* 12/03 하루 동선 띠: 홈 다음 일정 카드 아래 · 일정 화면 · 캘린더 */
+.day-strip { display: flex; align-items: center; gap: 12px; width: 100%; margin: -4px 0 14px; padding: 14px 14px 14px 12px; border: 1.5px solid #C9D8F6; border-radius: 18px; background: linear-gradient(135deg, #EEF4FF, #F7F9FF); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.day-strip:active { transform: scale(.99); }
+.day-strip .ds-ic { flex: none; width: 42px; height: 42px; border-radius: 13px; background: var(--navy); color: #fff; display: grid; place-items: center; }
+.day-strip .ds-ic svg { width: 22px; height: 22px; }
+.day-strip .ds-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.day-strip .ds-body > b { font-size: 16.5px; font-weight: 800; color: var(--navy); }
+.day-strip .ds-body > b small { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-left: 4px; }
+.day-strip .ds-stops { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
+.day-strip .ds-stops b { color: var(--blue, #2F6BED); font-weight: 800; }
+.day-strip .ds-stops i { font-style: normal; margin: 0 6px; color: #9AA6BD; }
+.day-strip .chev { flex: none; font-size: 22px; color: var(--navy); font-weight: 700; }
+/* 12/03 타임라인 세로선이 길안내 버튼·안내 상자 옆에서 끊기지 않고 끝까지 이어지게 (상자는 모두 왼쪽 92px, 선은 71px) */
+.tl > .dv-nav, .tl > .dv-gap, .tl > .dv-chain, .tl > .dv-free { position: relative; overflow: visible; }
+.tl > .dv-nav::before, .tl > .dv-gap::before, .tl > .dv-chain::before, .tl > .dv-free::before { content: ''; position: absolute; left: -21px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
+.tl > :last-child::before { display: none; }
+/* 12/03 하루 동선: 집에 들렀다 가요 */
+.dv-home-btn { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px 92px; padding: 7px 12px; border: 1.5px dashed #B9C6DD; border-radius: 10px; background: #fff; color: var(--ink-2); font-size: 14px; font-weight: 700; }
+.dv-home-btn svg { width: 16px; height: 16px; }
+.dv-home-btn.undo { border-style: solid; border-color: var(--line); font-size: 13px; color: var(--muted); }
+.dv-free.ok { background: #E8F7EE; }
+.dv-free.ok b { color: #138A4B; }
+.tl > .dv-home-btn { position: relative; overflow: visible; }
+.tl > .dv-home-btn::before { content: ''; position: absolute; left: -23px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
+/* 12/03 집에 들렀다 가요 안내: 타임라인 작은 글씨와 같은 크기, 'N분 늦어요'만 빨간색 */
+.dv-note { margin: 2px 0 10px 92px; padding: 9px 12px; border-radius: 12px; background: var(--fill); font-size: 15px; color: var(--ink-2); line-height: 1.45; }
+.dv-note .late { color: #E5484D; font-weight: 700; }
+.tl > .dv-note { position: relative; }
+.tl > .dv-note::before { content: ''; position: absolute; left: -21px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
+/* 12/03 경유지 등록: 앞 일정과 다음 일정 사이를 나누는 긴 줄 버튼 */
+.tl > .dv-home-btn.via { display: flex; width: 100%; justify-content: center; margin: 6px 0 14px; padding: 12px 14px; border: 1.5px dashed #9FB3D9; border-radius: 14px; background: #F5F8FF; color: var(--navy); font-size: 15.5px; font-weight: 800; z-index: 1; }
+.tl > .dv-home-btn.via::before { display: none; }
+.dv-home-btn.via .plus { font-size: 18px; line-height: 1; margin-right: 2px; }
+.dv-home-btn.via small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+/* 12/03 골프: 티오프 · 식사 */
+.golf-box { margin-top: 4px; padding: 12px; border-radius: 16px; background: #F2F8F1; }
+.golf-box .lbl { margin-top: 6px; }
+.golf-box .input.ro { display: flex; align-items: center; color: var(--ink-2); font-weight: 700; background: #fff; }
+.golf-box .seg.one-row button { background: #fff; }
+.golf-box .seg.one-row button.on { background: var(--navy); color: #fff; }
+.tl-item.golf .tl-dot { background: #2E9E5B; }
+.golf-box .golf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.golf-box .input { background: #fff; }

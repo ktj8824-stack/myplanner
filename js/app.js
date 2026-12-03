@@ -64,11 +64,21 @@ const App = {
       });
     }
     if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then(r => { try { r.update(); } catch (e) {} }).catch(() => {});
+      // 12/03: 새 버전을 받으면 바로 새 화면으로 (예전엔 한 번 더 껐다 켜야 바뀌어서 '보여준 화면과 내 폰이 다르다'가 생김)
+      // 입력 중(일정 추가·AI 비서·시트 열림)이면 다음에 화면을 옮길 때 새로고침
+      const had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!had || App._reloading) return;
+        const busy = () => ['register', 'assistant'].includes(App.current) || (typeof Sheet !== 'undefined' && Sheet.isOpen()) || document.getElementById('ringing').innerHTML.trim();
+        if (!busy()) { App._reloading = true; return location.reload(); }
+        App._reloadPending = true;
+      });
     }
   },
 
   navigate(name, params = {}) {
+    if (this._reloadPending && !['register', 'assistant'].includes(name) && !this._reloading) { this._reloading = true; return location.reload(); }
     if (typeof AutoNav !== 'undefined' && AutoNav.closeGuide) AutoNav.closeGuide(true);   // 자동 길안내 가이드가 떠 있으면 닫고 이동
     this.current = name;
     this.params = params;
@@ -167,6 +177,20 @@ App.trackViewport = function () {
   vv.addEventListener('resize', set);
   vv.addEventListener('scroll', set);
   set();
+  // 12/03 아이폰(iOS 26) Safari·홈 화면 앱: 자판을 닫은 뒤 아래 메뉴(홈·캘린더…)가 화면 중간에 떠서 같이 올라오던 문제.
+  // 사파리가 보이는 화면 크기를 늦게 되돌리는 버그 → 자판이 닫히면 잠깐 뒤 위치를 다시 계산하게 살짝 흔들어 줌
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.readOnly; };
+  const relayout = () => {
+    if (typing()) return;
+    window.scrollTo(window.scrollX, window.scrollY);
+    [document.getElementById('nav'), ...document.querySelectorAll('.cta-bar')].forEach(el => {
+      if (!el) return;
+      el.style.transform = 'translateZ(0)';
+      requestAnimationFrame(() => { el.style.transform = ''; });
+    });
+  };
+  document.addEventListener('focusout', () => { setTimeout(relayout, 120); setTimeout(relayout, 450); });
+  vv.addEventListener('resize', () => { if (!typing()) setTimeout(relayout, 60); });
 };
 
 const Sheet = {

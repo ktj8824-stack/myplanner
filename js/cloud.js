@@ -360,6 +360,59 @@ const Cloud = {
     return rest;
   },
 
+  /* ---------- 내 설정(집·회사·자주 가는 곳·이름·기본값)도 계정에 (12/02) ----------
+     폰에서 집을 등록하고 다른 기기에서 같은 계정으로 들어가면 집이 비어 있던 문제.
+     새 표 없이 로그인 계정의 내 정보(user_metadata.mp_prefs)에 보관 — 나만 읽고 쓸 수 있음 (가족에게도 안 보임) */
+  PREF_KEYS: ['name', 'home', 'places', 'defaultMode', 'prepMin', 'bufferMin', 'homeWin'],
+  PREFS_AT: 'mp_prefs_at', PREFS_SNAP: 'mp_prefs_snap',
+  _prefs() { const o = {}; this.PREF_KEYS.forEach(k => { if (State.settings[k] !== undefined) o[k] = State.settings[k]; }); return o; },
+  _empty(v) { return v == null || v === '' || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length); },
+  /** State.save 때마다: 설정이 바뀌었으면 바뀐 시각 기록 → 다음 동기화 때 올림 */
+  notePrefs() {
+    try {
+      const snap = JSON.stringify(this._prefs());
+      const before = localStorage.getItem(this.PREFS_SNAP);
+      if (snap === before) return;
+      localStorage.setItem(this.PREFS_SNAP, snap);
+      // 처음 보는 기기(업데이트 직후·새 폰)는 '바꾼 것'으로 치지 않음 → 기본값(준비 60분 등)이 다른 폰의 설정을 덮지 않게
+      if (before == null || this._applyingPrefs) return;   // 서버에서 받아 넣은 것도 다시 올리지 않음
+      localStorage.setItem(this.PREFS_AT, String(Date.now()));
+      if (!this.isSignedIn()) return;
+      clearTimeout(this._pt);
+      this._pt = setTimeout(() => this.syncPrefs().catch(() => {}), 2000);
+    } catch (e) {}
+  },
+  /** 서버 ↔ 기기 설정 맞추기. 더 최근에 바꾼 쪽을 따르되, 한쪽만 값이 있는 칸(예: 새 폰의 빈 집)은 값 있는 쪽을 씀. 기기 설정이 바뀌었으면 true */
+  async syncPrefs() {
+    if (!this.isSignedIn()) return false;
+    const u = await this._api('auth/v1/user', { quiet: true });
+    const remote = (u && u.user_metadata && u.user_metadata.mp_prefs) || null;
+    const rAt = (remote && +remote.at) || 0, lAt = +localStorage.getItem(this.PREFS_AT) || 0;
+    const rv = (remote && remote.v) || {}, lv = this._prefs();
+    const merged = {};
+    let localChanged = false, push = !remote;
+    this.PREF_KEYS.forEach(k => {
+      const L = lv[k], R = rv[k];
+      let v;
+      if (this._empty(R)) v = L;
+      else if (this._empty(L)) v = R;
+      else if (k === 'places') v = rAt > lAt ? { ...L, ...R } : { ...R, ...L };   // 자주 가는 곳은 합침 (같은 이름은 최근 쪽)
+      else v = rAt > lAt ? R : L;
+      if (v === undefined) return;
+      merged[k] = v;
+      if (JSON.stringify(v) !== JSON.stringify(L)) localChanged = true;
+      if (JSON.stringify(v) !== JSON.stringify(R)) push = true;
+    });
+    if (localChanged) {
+      this._applyingPrefs = true;
+      try { Object.assign(State.settings, merged); State.save(); } finally { this._applyingPrefs = false; }
+    }
+    const at = Math.max(rAt, lAt, push ? Date.now() : 0);
+    localStorage.setItem(this.PREFS_AT, String(at));
+    if (push) await this._api('auth/v1/user', { method: 'PUT', body: { data: { mp_prefs: { at, v: merged } } }, quiet: true });
+    return localChanged;
+  },
+
   sync() {
     if (!this.isConfigured() || !this.isSignedIn()) return Promise.resolve(false);
     if (this._syncing) return this._syncing;
@@ -368,14 +421,13 @@ const Cloud = {
       try {
         const changed = await this.pull();
         await this.push();
+        const prefsChanged = await this.syncPrefs().catch(e => { console.warn('[Cloud] 설정 맞추기 실패', e); return false; });
         if (this._firstUp) { U.toast(`이 폰의 일정 ${this._firstUp}개를 계정에 올렸어요`); this._firstUp = 0; }
         await this.loadFamilies();
         localStorage.setItem(this.LAST_KEY, String(Date.now()));
         this.status = 'synced';
-        if (changed) {
-          await Alarm.rescheduleAll();
-          if (['home', 'calendar', 'timeline', 'settings'].includes(App.current)) App.navigate(App.current, App.params);
-        }
+        if (changed) await Alarm.rescheduleAll();
+        if ((changed || prefsChanged) && ['home', 'calendar', 'timeline', 'settings'].includes(App.current)) App.navigate(App.current, App.params);
         return true;
       } catch (e) {
         this._firstUp = 0;

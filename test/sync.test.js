@@ -106,5 +106,33 @@ const row = (data, extra = {}) => ({ owner_id: 'me', id: data.id, data, deleted:
   assert.strictEqual(n, 1); assert.deepStrictEqual(toks, ['a2', 'a2', 'a2']);
   assert.ok(c.Cloud.isSignedIn());
   console.log('✓ 토큰 새로 받기는 한 번만');
+  // 9) 집·자주 가는 곳도 계정 따라옴: A폰에서 등록한 집이 B폰(빈 집)에 들어오고, B폰 기본값(준비 60분)이 A폰 설정(45분)을 덮지 않음 (12/02)
+  {
+    let meta = null; const put = [];
+    const withUser = cc => { const f = cc.fetch; cc.fetch = async (url, o) => {
+      if (url.endsWith('/auth/v1/user')) {
+        if (o && o.method === 'PUT') { const b = JSON.parse(o.body); meta = { ...(meta || {}), ...b.data }; put.push(b.data.mp_prefs); }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'me', user_metadata: meta || {} }) };
+      }
+      return f(url, o); }; return cc; };
+    const home = { name: '우리집', address: '인천', lat: 37.4, lng: 126.7 };
+    const A = withUser(make()); signIn(A); A.localStorage.setItem('mp_sync_last', '1');
+    A.State.save(); A.State.settings.home = home; A.State.settings.prepMin = 45; A.State.settings.places = { 회사: { name: '회사', lat: 37.5, lng: 127 } }; A.State.save();
+    await A.Cloud.sync();
+    assert.strictEqual(meta.mp_prefs.v.home.name, '우리집');
+    const B = withUser(make()); signIn(B); B.localStorage.setItem('mp_sync_last', '1');
+    B.State.save();   // 새 폰: 기본값만 있음
+    await B.Cloud.sync();
+    assert.strictEqual(B.State.settings.home && B.State.settings.home.name, '우리집');
+    assert.strictEqual(B.State.settings.prepMin, 45);
+    assert.ok(B.State.settings.places['회사']);
+    // B폰에서 집을 바꾸면 A폰에도
+    B.State.settings.home = { ...home, name: '새집' }; B.State.save();
+    await new Promise(r => setTimeout(r, 2));
+    await B.Cloud.syncPrefs();
+    await A.Cloud.syncPrefs();
+    assert.strictEqual(A.State.settings.home.name, '새집');
+    console.log('✓ 집·자주 가는 곳·기본값도 계정 따라옴');
+  }
   console.log('동기화 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });

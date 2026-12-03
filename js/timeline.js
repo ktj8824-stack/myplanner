@@ -57,7 +57,7 @@ const Timeline = {
         <div class="info">${info.map(t => `<span>${t}</span>`).join('')}</div>
       </div>
 
-      ${(() => { const n = State.byDate(s.date).length; return n > 1 ? `<button class="notice" onclick="App.navigate('day',{date:'${s.date}',from:'timeline:${U.esc(s.occId || s.id)}'})">${Icons.svg('calendar')} 이 날 일정 ${n}개 · 하루 동선 보기</button>` : ''; })()}
+      ${State.byDate(s.date).length > 1 ? Home.dayStrip(s.date, 'timeline:' + (s.occId || s.id)) : ''}
       ${plan.weather ? `<div class="note">${U.esc(Weather.label(plan))}</div>` : ''}
       ${Planner.rideFor(s) ? `<div class="note live">🚌 ${U.esc(Live.rideLabel(s))}</div>` : (Planner.rideLeg(s) && Routes.proxy() && !s.alarmOff ? `<div class="note dim">🚌 출발 1시간 전부터 실시간 버스 위치로 타는 시간을 다시 계산해요</div>` : '')}
       ${plan.live ? `<div class="note live">📡 ${U.esc(Live.label(s))}</div>` : (Planner.liveLeg(s) && Routes.can('tmap') && !s.alarmOff ? `<div class="note dim">📡 기상 20분 전·출발 30분 전에 실시간 교통으로 다시 계산해요</div>` : '')}
@@ -66,19 +66,25 @@ const Timeline = {
 
       <div class="card" style="padding:12px 18px">
         <div class="tl">
-          ${plan.items.map(it => `
+          ${this.viewItems(s, plan).map(it => `
             <div class="tl-item ${it.kind} ${it.at.getTime() < now ? 'past' : ''}">
               <div class="tl-time">${U.hm(it.at)}</div>
               <div class="tl-dot"></div>
               <div class="tl-body"><b>${U.esc(it.title)}</b>${it.detail ? `<small>${U.esc(it.detail)}</small>` : ''}
                 ${it.step && it.step.way ? `<small>${U.esc(it.step.way)} 방면</small>` : ''}</div>
-            </div>`).join('')}
+            </div>${it.kind === 'depart' ? this.departNavBtn(s) : ''}`).join('')}
         </div>
       </div>
 
       <div class="nav-btns">
-        <button class="btn" onclick="Timeline.nav('kakaomap')">🗺️ 카카오맵 경로</button>
-        ${navMode === 'taxi' ? `<button class="btn primary" onclick="Routes.openNav('kakaot')">카카오T 부르기</button>` : `<button class="btn primary" onclick="Timeline.nav('${['car'].includes(navMode) ? 'tmap' : 'kakaomap'}')">${navMode === 'car' ? '티맵 길안내' : '길안내 시작'}</button>`}
+        ${(() => {
+          // 자가용: 선호 내비(마이 > 자동 길안내에서 고른 앱)가 오른쪽 큰 버튼, 다른 앱은 왼쪽 — 12/03
+          const car = navMode === 'car', main = car ? Routes.carNavApp() : 'kakaomap';
+          const left = car && main === 'kakaomap' ? `<button class="btn" onclick="Timeline.nav('tmap')">🚗 티맵 길안내</button>` : `<button class="btn" onclick="Timeline.nav('kakaomap')">🗺️ 카카오맵 경로</button>`;
+          const right = navMode === 'taxi' ? `<button class="btn primary" onclick="Routes.openNav('kakaot')">카카오T 부르기</button>`
+            : `<button class="btn primary" onclick="Timeline.nav('${main}')">${car ? Routes.navName(main) + ' 길안내' : '길안내 시작'}</button>`;
+          return left + right;
+        })()}
       </div>
       ${plan.homeAt && s.dest && s.goHome && s.goHome.to ? `<button class="btn ghost full-w" style="margin:-4px 0 12px" onclick="Timeline.navHome()">🏠 끝나고 집으로 길안내 (${U.esc(Planner.MODES[s.goHome.mode || 'transit'].label)})</button>` : ''}
 
@@ -201,6 +207,30 @@ const Timeline = {
       if (Recur.occursOn(b, d)) { App.navigate('timeline', { id: b.id + '@' + d }); return; }
     }
     U.toast(dir > 0 ? '다음 회차가 없어요.' : '이전 회차가 없어요.');
+  },
+
+  /** 출발 줄 바로 밑 길안내 버튼 (하루 동선과 같은 모양, 12/03) — 수단·선호 내비에 맞춰 */
+  departNavBtn(s) {
+    if (s._shared && !s.dest) return '';
+    const n = DayView.navLabel({ s });
+    return `<button class="dv-nav on" onclick="${n.app === 'kakaot' ? "Routes.openNav('kakaot')" : `Timeline.nav('${n.app}')`}">${n.icon} ${n.text} ›</button>`;
+  },
+
+  /** 화면에 보일 타임라인 줄 (12/03): 자가용은 '출발' 줄에 운전 시간을 붙이고, 같은 시각의 '자가용' 줄과 '주차 후 이동' 줄은 뺌.
+      (주차 10분은 계산에는 그대로 들어가고, 도착 줄에 '주차 포함'으로 표시) */
+  viewItems(s, plan) {
+    // 12/03: 약속 줄에 끝나는 시각 (머무는 시간 기준, 골프는 아래 티오프·라운딩 끝 줄이 따로 있음)
+    const endHM = !Planner.isGolf(s) && !s.endBy ? Planner.endHM(s) : '';
+    if (endHM) plan = { ...plan, items: plan.items.map(it => it.kind === 'event' ? { ...it, detail: `${it.detail ? it.detail + ' · ' : ''}${endHM}까지` } : it) };
+    if (s.mode !== 'car' || Planner.isTrip(s.mode)) return plan.items;
+    const moves = plan.items.filter(it => it.kind === 'move');
+    const park = plan.items.find(it => it.kind === 'wait' && it.title === Planner.MODES.car.extraLabel);
+    const drive = moves.reduce((a, it) => a + ((it.step && it.step.min) || 0), 0) || (s.route && s.route.travelMin) || 0;
+    return plan.items.filter(it => it.kind !== 'move' && it !== park).map(it => {
+      if (it.kind === 'depart') return { ...it, detail: `자가용${drive ? ` · ${Math.round(drive)}분` : ''}` };
+      if (it.kind === 'arrive' && park) return { ...it, detail: `${it.detail}${it.detail ? ' · ' : ''}주차 ${Planner.MODES.car.extraMin}분 포함` };
+      return it;
+    });
   },
 
   nav(app) {

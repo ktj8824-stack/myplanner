@@ -99,6 +99,8 @@ MV="${MP_VERSION:-1.0.0}"
 BUILD=$(date +%Y%m%d%H%M)
 sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $MV;/g" "$PB"
 sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $BUILD;/g" "$PB"
+# 아이폰 전용 (아이패드 화면은 따로 안 만듦 → 앱스토어 아이패드 스크린샷이 필요 없게) — 12/03
+sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' "$PB"
 echo "   버전 $MV (빌드 $BUILD)"
 
 step "6/6 엑스코드 열기"

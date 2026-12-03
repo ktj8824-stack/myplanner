@@ -110,6 +110,8 @@ const U = {
       if (v.walkAuto) ov.walkAuto = true;
       if (v.chained) ov.chained = { from: str(v.chained.from, 120) };
       else if (v.chained === false) ov.chained = false; // 이 날만 연결 풀기
+      if (v.homeFirst) ov.homeFirst = true; // 이 날만 집에 들렀다 가요 (12/03)
+      if (v.homeLeg && typeof v.homeLeg === 'object') ov.homeLeg = { route: route(v.homeLeg.route), from: place(v.homeLeg.from) };
       out.overrides[k] = ov;
     });
     if (hm(o.endBy)) out.endBy = hm(o.endBy);
@@ -119,6 +121,13 @@ const U = {
     if (o.startNow) out.startNow = true;
     const la = Number(o.leftAt); if (o.startNow && isFinite(la) && la > 0) out.leftAt = la;
     if (o.homeFirst) out.homeFirst = true;
+    // 12/03 종류·머무는 시간·골프 (가족 공유·서버로 오가도 유지)
+    if (o.kind) out.kind = str(o.kind, 10);
+    if (o.kindSet) out.kindSet = true;
+    if (o.titleAuto) out.titleAuto = true;
+    if (o.stayMin != null && Number(o.stayMin) > 0) out.stayMin = num(o.stayMin, 0, 1440, 60);
+    if (o.golf && typeof o.golf === 'object' && hm(o.golf.teeOff)) out.golf = { teeOff: hm(o.golf.teeOff), mealBefore: !!o.golf.mealBefore, mealAfter: !!o.golf.mealAfter, meetSet: !!o.golf.meetSet };
+    if (o.homeLeg && typeof o.homeLeg === 'object') out.homeLeg = { route: route(o.homeLeg.route), from: place(o.homeLeg.from) }; // 앞 일정 → 집 구간 (하루 동선 '집에 들렀다 가요')
     if (o.modeSet) out.modeSet = true;   // 사용자가 직접 고른 수단 (가까워도 도보로 바꾸지 않음)
     if (o.walkAuto) out.walkAuto = true; // 가까운 거리라 자동으로 도보
     if (o.goHome && typeof o.goHome === 'object') out.goHome = { on: !!o.goHome.on, mode: mode(o.goHome.mode, 'transit'), lastTime: hm(o.goHome.lastTime), route: route(o.goHome.route), to: place(o.goHome.to) };
@@ -187,6 +196,7 @@ const State = {
       localStorage.setItem('mp_schedules', JSON.stringify(this.schedules));
       localStorage.setItem('mp_settings', JSON.stringify(this.settings));
     } catch (e) { U.toast('저장 공간이 부족해요.'); }
+    if (typeof Cloud !== 'undefined' && Cloud.notePrefs) Cloud.notePrefs();   // 집·자주 가는 곳 등이 바뀌면 계정에도 (12/02)
   },
   get(id) { return this.schedules.find(s => s.id === id); },
   /** 사용자가 바꾼 일정 저장 → 로그인 상태면 서버에도 올림 (공유받은 일정은 내 폰에만) */

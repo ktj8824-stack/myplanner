@@ -144,7 +144,7 @@ const Routes = {
     const addr = this.looksLikeAddress(keyword) ? await this.searchAddress(keyword) : [];
     if ((docs && docs.length) || addr.length) {
       this.lastSource = 'kakao';
-      const pois = (docs || []).map(d => this.withJibun({ name: d.place_name, address: d.road_address_name || d.address_name, lat: +d.y, lng: +d.x }, d.road_address_name, d.address_name));
+      const pois = (docs || []).map(d => this.withJibun({ name: d.place_name, address: d.road_address_name || d.address_name, lat: +d.y, lng: +d.x, cat: d.category_name || '' }, d.road_address_name, d.address_name));   // cat: 일정 종류 자동 맞춤용 (예: '스포츠,레저 > 골프 > 골프장')
       return addr.concat(pois);
     }
     // 2) 티맵 장소 검색 (카카오가 안 되거나 결과가 없을 때)
@@ -158,7 +158,7 @@ const Routes = {
           const road = (na && na.fullAddressRoad) || [p.upperAddrName, p.middleAddrName, p.roadName, p.firstBuildNo].filter(Boolean).join(' ');
           const no = p.firstNo && p.firstNo !== '0' ? (p.mlClass === '2' ? '산 ' : '') + p.firstNo + (p.secondNo && p.secondNo !== '0' ? '-' + p.secondNo : '') : '';
           const jibun = [p.upperAddrName, p.middleAddrName, p.lowerAddrName, p.detailAddrName, no].filter(Boolean).join(' ');
-          return this.withJibun({ name: p.name, address: road || jibun, lat: parseFloat(p.frontLat || p.noorLat), lng: parseFloat(p.frontLon || p.noorLon) }, road, jibun);
+          return this.withJibun({ name: p.name, address: road || jibun, lat: parseFloat(p.frontLat || p.noorLat), lng: parseFloat(p.frontLon || p.noorLon), cat: [p.upperBizName, p.middleBizName, p.lowerBizName].filter(Boolean).join(' > ') }, road, jibun);
         }).filter(p => isFinite(p.lat) && isFinite(p.lng));
       }
       if (data) { this.lastSource = 'tmap'; return []; }
@@ -508,6 +508,10 @@ const Routes = {
     }
     return { scheme, web, by };
   },
+
+  /** 자가용 길안내에 쓸 앱: 마이 > '차에 타면 자동 길안내'에서 고른 선호 내비 (카카오맵이면 카카오맵, 나머지는 티맵) — 12/03 */
+  carNavApp() { return (typeof State !== 'undefined' && State.settings && State.settings.navApp) === 'kakaomap' ? 'kakaomap' : 'tmap'; },
+  navName(app) { return app === 'kakaomap' ? '카카오맵' : '티맵'; },
 
   openNav(app, mode, origin, dest) {
     const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
