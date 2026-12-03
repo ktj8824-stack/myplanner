@@ -1139,3 +1139,11 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .tl > .dv-nav, .tl > .dv-gap, .tl > .dv-chain, .tl > .dv-free { position: relative; overflow: visible; }
 .tl > .dv-nav::before, .tl > .dv-gap::before, .tl > .dv-chain::before, .tl > .dv-free::before { content: ''; position: absolute; left: -21px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
 .tl > :last-child::before { display: none; }
+/* 12/03 하루 동선: 집에 들렀다 가요 */
+.dv-home-btn { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px 92px; padding: 7px 12px; border: 1.5px dashed #B9C6DD; border-radius: 10px; background: #fff; color: var(--ink-2); font-size: 14px; font-weight: 700; }
+.dv-home-btn svg { width: 16px; height: 16px; }
+.dv-home-btn.undo { border-style: solid; border-color: var(--line); font-size: 13px; color: var(--muted); }
+.dv-free.ok { background: #E8F7EE; }
+.dv-free.ok b { color: #138A4B; }
+.tl > .dv-home-btn { position: relative; overflow: visible; }
+.tl > .dv-home-btn::before { content: ''; position: absolute; left: -23px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }

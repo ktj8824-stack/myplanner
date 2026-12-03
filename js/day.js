@@ -89,6 +89,30 @@ const DayPlan = {
     });
   },
 
+  /* ---------- 집에 들렀다 가요 (12/03) ---------- */
+  ASSUME_STAY_MIN: 60, // 앞 일정이 끝나는 시간을 모르면 1시간 있다가 나온다고 보고 계산
+  /**
+   * 앞 일정 → 집 → 이 일정. { from, leaveAt, homeAt, legMin, slack(집에서 머무는 분, 음수면 늦음), lateMin, assumed, pending }
+   * pending: 집으로 가는 길을 아직 못 찾음
+   */
+  homeDetour(x, home) {
+    const { s, plan, prev } = x;
+    if (!prev || !s.homeFirst || !home) return null;
+    const from = this.placeOf(prev);
+    if (!from) return null;
+    const pEnd = this.endOf(prev);
+    const leaveAt = pEnd || Planner.addMin(this.startOf(prev), this.ASSUME_STAY_MIN);
+    const leg = s.homeLeg && s.homeLeg.route;
+    if (!leg) return { from, leaveAt, assumed: !pEnd, pending: true };
+    const legMin = Math.round(leg.travelMin || 0);
+    const homeAt = Planner.addMin(leaveAt, legMin);
+    const slack = Math.round((plan.departAt - homeAt) / 60000);
+    // 집에서 바로 다시 나가도 늦으면: 실제 도착 시각과 약속보다 몇 분 늦는지 (여유 시간 안이면 늦지는 않음)
+    const arriveAt = slack < 0 ? Planner.addMin(plan.arriveAt, -slack) : plan.arriveAt;
+    const lateMin = Math.max(0, Math.round((arriveAt - this.startOf(x)) / 60000));
+    return { from, leaveAt, homeAt, legMin, slack, arriveAt, lateMin, assumed: !pEnd, pending: false };
+  },
+
   /* ---------- 같은 날 앞뒤 약속 자동 연결 ---------- */
   CHAIN_MAX_GAP_MIN: 180, // 앞 약속이 끝나고 3시간 안이면 집에 안 들르고 바로 가는 것으로 봄
 
@@ -315,8 +339,14 @@ const DayView = {
         }
         // 12/03: '앞 일정 시작부터 … 뒤 출발 · 앞 약속 끝나는 시간 넣기'·'○○에서 바로 출발로 바꾸기'는 없앰 (자동으로 앞 일정 장소에서 출발)
       }
-      if (!plan.chained) h += `<div class="tl-item wake ${past(plan.wakeAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(plan.wakeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${Planner.isDayPrep(plan) ? '준비 시작' : '기상 · 준비'}</b><small>준비 ${s.prepMin}분${i ? ' · 집에 들렀다 가는 일정' : ''}</small></div></div>`;
-      h += `<div class="tl-item depart ${past(plan.departAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(plan.departAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc((s.origin && s.origin.name) || '집')}에서 출발</b><small>${U.modeIcon(trip ? s.trip.accessMode : s.mode)} ${Planner.MODES[trip ? s.trip.accessMode : s.mode].label}${(plan.route || (trip ? s.accessRoute : s.route)) ? ' · ' + U.durLabel((plan.route || (trip ? s.accessRoute : s.route)).travelMin) : ''}</small></div></div>`;
+      const home = State.settings.home, baseId = s.baseId || s.id;
+      const detour = x.prev ? DayPlan.homeDetour(x, home) : null;
+      if (detour) h += this.detourRows(x, i, detour, next, past);
+      else if (x.prev && home && !trip && !s._shared && !s.startNow && x.prevPlace && !DayPlan.within(x.prevPlace, home) && x.start.getTime() > now)
+        h += `<button class="dv-home-btn" onclick="event.stopPropagation();DayView.homeFirst('${U.esc(baseId)}', true)">${U.icon('home')} 집에 들렀다 가요</button>`;
+      if (!plan.chained && !detour) h += `<div class="tl-item wake ${past(plan.wakeAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(plan.wakeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${Planner.isDayPrep(plan) ? '준비 시작' : '기상 · 준비'}</b><small>준비 ${s.prepMin}분${i ? ' · 집에 들렀다 가는 일정' : ''}</small></div></div>`;
+      const depAt = detour && !detour.pending && detour.slack < 0 ? detour.homeAt : plan.departAt;   // 집에 늦게 도착하면 실제로 나가는 시각
+      h += `<div class="tl-item depart ${past(depAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(depAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc((s.origin && s.origin.name) || '집')}에서 출발</b><small>${U.modeIcon(trip ? s.trip.accessMode : s.mode)} ${Planner.MODES[trip ? s.trip.accessMode : s.mode].label}${(plan.route || (trip ? s.accessRoute : s.route)) ? ' · ' + U.durLabel((plan.route || (trip ? s.accessRoute : s.route)).travelMin) : ''}${depAt !== plan.departAt ? ` · 원래 ${U.hm(plan.departAt)} 출발` : ''}</small></div></div>`;
       if (x.start.getTime() > now) h += this.navBtn(i, x === next);
       h += `<div class="tl-item event ${past(x.start)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(x.start)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(s.title)}</b><small>${trip ? `${U.esc(s.trip.number || Planner.MODES[s.mode].label)} 탑승 · ${U.esc((s.trip.departStation && s.trip.departStation.name) || '')}` : U.esc((s.dest && s.dest.name) || '')}${x.end ? ` · ${U.hm(x.end)}까지` : ''}</small></div></div>`;
       if (plan.homeAt && i === list.length - 1) {
@@ -366,6 +396,67 @@ const DayView = {
     if (typeof AutoNav !== 'undefined') AutoNav.navStarted(x.s);
     if (n.app === 'kakaot') return Routes.openNav('kakaot');
     Routes.openNav(n.app, this.modeOf(x.s), x.s.origin, this.destOf(x.s));
+  },
+
+  /** 집에 들렀다 가는 일정: 앞 일정 → 집 줄 + 집으로 길안내 + 늦는지 안내 */
+  detourRows(x, i, d, next, past) {
+    const s = x.s, baseId = s.baseId || s.id, m = this.modeOf(s), def = Planner.MODES[m] || {};
+    let h = `<div class="tl-item home-depart ${past(d.leaveAt)}"><div class="tl-time">${U.hm(d.leaveAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(d.from.name || '앞 일정')}에서 집으로 출발</b><small>${d.pending ? '집으로 가는 길을 찾는 중…' : `${U.modeIcon(m)} ${def.label || ''} · ${U.durLabel(d.legMin)}`}${d.assumed ? ' · 앞 일정 1시간 기준' : ''}</small></div></div>`;
+    if (d.leaveAt.getTime() > Date.now() - 3 * 3600000) {
+      const n = this.navLabel(x);
+      h += `<button class="dv-nav${x === next ? ' on' : ''}" onclick="event.stopPropagation();DayView.navHome(${i})">${n.icon} ${n.app === 'kakaot' ? '카카오T 부르기' : (n.app === 'kakaomap' && m !== 'car' ? '집으로 길안내' : Routes.navName(n.app) + ' 길안내 (집으로)')} ›</button>`;
+    }
+    if (!d.pending) {
+      h += `<div class="tl-item home ${past(d.homeAt)}"><div class="tl-time">${U.hm(d.homeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>집 도착</b><small>${d.slack >= 0 ? `집에서 ${U.durLabel(d.slack)} 있다가 출발` : '도착하자마자 다시 출발해야 해요'}</small></div></div>`;
+      const late = d.lateMin, arrive = d.arriveAt, endLink = d.assumed ? ` <button class="link" onclick="DayView.askEnd('${U.esc((x.prev.s.baseId || x.prev.s.id))}')">· 앞 일정 끝나는 시간 넣기</button>` : '';
+      if (!late && d.slack < 0) h += `<div class="dv-gap">⏱ 집에 들렀다 가면 여유 없이 <b>${U.hm(arrive)}</b> 도착 (약속 ${U.hm(x.start)})${endLink}</div>`;
+      else h += late > 0
+        ? `<div class="dv-gap bad">⚠️ 집에 들렀다 가면 <b>${U.esc(s.title)}</b>에 <b>${U.durLabel(late)}</b> 늦어요 (${U.hm(arrive)} 도착)${endLink}</div>`
+        : `<div class="dv-free ok"><div><b>집에 들렀다 가도 늦지 않아요</b><small>집에서 ${U.durLabel(d.slack)} 쉬었다가 ${U.hm(x.plan.departAt)}에 나가면 ${U.hm(x.plan.arriveAt)} 도착${d.assumed ? ` · 앞 일정을 1시간으로 보고 계산했어요 <button class="link" onclick="DayView.askEnd('${U.esc((x.prev.s.baseId || x.prev.s.id))}')">끝나는 시간 넣기</button>` : ''}</small></div></div>`;
+    }
+    h += `<button class="dv-home-btn undo" onclick="event.stopPropagation();DayView.homeFirst('${U.esc(baseId)}', false)">↩ 집에 안 들르고 바로 가요</button>`;
+    return h;
+  },
+
+  /** 앞 일정 장소 → 집 길안내 */
+  navHome(i) {
+    const x = this._list && this._list[i], home = State.settings.home;
+    if (!x || !home) return;
+    const n = this.navLabel(x);
+    if (n.app === 'kakaot') return Routes.openNav('kakaot');
+    Routes.openNav(n.app, this.modeOf(x.s), null, home);
+  },
+
+  /** '집에 들렀다 가요' 켜기/끄기 → 경로를 다시 찾아 하루 동선이 바로 바뀜 */
+  async homeFirst(id, on) {
+    const b = State.get(id), ymd = this.date, home = State.settings.home;
+    if (!b) return;
+    if (on && !home) return U.toast('마이에서 집 주소를 먼저 등록해 주세요');
+    const rep = Recur.isRepeating(b), occ = rep ? Recur.instance(b, ymd) : b;
+    if (on) {
+      U.toast('집을 거쳐 가는 길을 찾는 중…');
+      const x = DayPlan.build(this.entries(ymd)).find(e => (e.s.baseId || e.s.id) === id);
+      const from = x && x.prev ? DayPlan.placeOf(x.prev) : null;
+      let rp = null, hl = null;
+      try { rp = await Routes.routeFor(occ, home, occ.dest, Planner.at(ymd, occ.arriveBy)); } catch (e) {}
+      if (!rp || !rp.route) return U.toast('길을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요');
+      if (from) {
+        const leave = DayPlan.endOf(x.prev) || Planner.addMin(DayPlan.startOf(x.prev), DayPlan.ASSUME_STAY_MIN);
+        try { hl = await Routes.routeFor({ ...occ, dest: home }, from, home, Planner.addMin(leave, 40)); } catch (e) {}
+      }
+      const patch = { homeFirst: true, origin: { ...home }, route: rp.route, prepMin: 0,
+        homeLeg: hl && hl.route ? { route: hl.route, from: { name: from.name, address: from.address || '', lat: from.lat, lng: from.lng } } : null };
+      if (rep) b.overrides = { ...(b.overrides || {}), [ymd]: { ...((b.overrides || {})[ymd] || {}), ...patch, chained: false } };
+      else { Object.assign(b, patch); delete b.chained; b.alarm = { ...(b.alarm || {}), wake: false }; }
+    } else {
+      if (rep) { const ov = { ...((b.overrides || {})[ymd] || {}) }; delete ov.homeFirst; delete ov.homeLeg; delete ov.chained; b.overrides = { ...(b.overrides || {}), [ymd]: ov }; }
+      else { delete b.homeFirst; delete b.homeLeg; }
+    }
+    State.upsert(b);
+    if (!on) { this._swept = null; await DayPlan.autoChainDay(ymd).catch(() => {}); }
+    try { await Alarm.rescheduleAll(); } catch (e) {}
+    U.toast(on ? '집에 들렀다 가는 길로 바꿨어요' : '앞 일정에서 바로 가는 길로 바꿨어요');
+    this.render();
   },
 
   /** 앞 약속이 몇 시에 끝나는지 물어서 저장 (빈 시간·이어서 출발 계산용). 반복 일정은 이 날만 */

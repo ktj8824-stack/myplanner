@@ -51,6 +51,29 @@ const end = pn.items.find(i => i.kind === 'end');
 assert.ok(end && end.at.getDate() === 6 && end.at.getHours() === 1);
 console.log('✓ 끝나는 시간 표시 (자정 넘김)');
 
+// 12/03 집에 들렀다 가요: 앞 일정(끝 모르면 1시간) → 집 → 다음 일정, 늦는지 계산
+{
+  const golf = { name: '더헤븐CC', lat: 37.2, lng: 126.6 };
+  const prevS = mk({ id: 'h', title: '한의원', arriveBy: '09:15', dest: hosp, mode: 'car' });
+  const mkG = leg => mk({ id: 'g', title: '골프', arriveBy: '11:40', dest: golf, mode: 'car', origin: home, homeFirst: true, prepMin: 0, route: { travelMin: 50, steps: [] }, homeLeg: { route: { travelMin: leg, steps: [] }, from: hosp } });
+  const L = s => DayPlan.build([E(prevS), E(s)])[1];
+  // 출발(집) = 11:40 - 10 여유 - 10 주차 - 50 = 10:30. 한의원 10:15에 나와 30분 → 10:45 집 → 15분 늦게 나감 → 11:45 도착 = 5분 늦음 (여유 10분은 먹고)
+  let d = DayPlan.homeDetour(L(mkG(30)), home);
+  assert.strictEqual(U.hm(d.leaveAt), '10:15'); assert.strictEqual(d.assumed, true);
+  assert.strictEqual(U.hm(d.homeAt), '10:45'); assert.strictEqual(d.slack, -15); assert.strictEqual(d.lateMin, 5);
+  // 집까지 60분이면 11:15 집 → 45분 늦게 나감 → 12:15 도착 = 35분 늦음
+  d = DayPlan.homeDetour(L(mkG(60)), home);
+  assert.strictEqual(d.lateMin, 35); assert.strictEqual(U.hm(d.arriveAt), '12:15');
+  // 집까지 25분이면 10분 늦게 나감 → 11:40 딱 도착: 늦지 않지만 여유 없음
+  d = DayPlan.homeDetour(L(mkG(25)), home); assert.strictEqual(d.slack, -10); assert.strictEqual(d.lateMin, 0);
+  // 집까지 10분이면 10:25 집 → 5분 머물고 출발
+  d = DayPlan.homeDetour(L(mkG(10)), home);
+  assert.strictEqual(d.slack, 5); assert.strictEqual(d.lateMin, 0);
+  // 길을 아직 못 찾음
+  assert.strictEqual(DayPlan.homeDetour(L({ ...mkG(10), homeLeg: null }), home).pending, true);
+  console.log('✓ 집에 들렀다 가요 · 늦는지 계산');
+}
+
 // 12/03 하루 동선 자동 연결: 두 번째 일정부터 앞 일정 장소에서 출발, 그 시간 기준 경로로 출발 시각
 (async () => {
   const golf = { name: '더헤븐CC', lat: 37.2, lng: 126.6 };
