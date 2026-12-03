@@ -50,6 +50,12 @@ if (fails) { console.log(`\n${fails}개 실패`); process.exit(1); }
   assert.strictEqual(P2('이번주 월요일 10시 강남역'), '2026-11-02 10:00');
   console.log('✓ 숫자 날짜 뒤 시각 · 밤 12시·자정·정오 · N시간 · 이번 주');
 }
+check('병원 예약 · 접수 30분 전까지 (12-02 M21)', '[서울아산병원] 홍길동님 11월 9일(월) 오후 2시 30분 정형외과 진료 예약되었습니다. 진료 30분 전까지 신관 1층 접수',
+  { kind: 'event', date: '2026-11-09', time: '14:30', place: '서울아산병원', bufferMin: 30 });
+check('병원 예약 · 1시간 전 도착 · 금식 8시간은 아님 (12-02 M21)', '[강남세브란스병원] 11/10 09:20 내과 예약. 검사 있으시면 8시간 금식, 1시간 전 도착 바랍니다',
+  { kind: 'event', date: '2026-11-10', time: '09:20', bufferMin: 60 });
+check('시각만 있고 일찍 오라는 말 없음', '[OO치과] 11월 4일 오전 10시 예약 확인 부탁드립니다. 변경은 02-123-4567',
+  { kind: 'event', time: '10:00', bufferMin: null });
 {
   const now3 = new Date(2026, 10, 5, 10, 0);
   const R = t => Parse.parse(t, now3);

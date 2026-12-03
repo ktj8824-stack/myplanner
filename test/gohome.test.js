@@ -36,6 +36,17 @@ s = mk({ arriveBy: '22:00', endBy: '23:50', goHome: { ...mk().goHome, lastTime: 
 assert.ok(p.warnings.some(w => w.includes('막차')));
 console.log('✓ 자정 넘는 막차 · 막차 놓치는 경우 경고');
 
+// 3-1) 약속 중 막차 상태 (12-02 점검 M22): 약속이 늘어나 막차 마감이 지남 → gone / 끝나기 전에 나서야 함 → early / 여유 → null
+s = mk({ arriveBy: '19:00', endBy: '00:30', goHome: { ...mk().goHome, lastTime: '23:52' } }); p = Planner.compute(s);
+assert.strictEqual(U.hm(p.lastLeaveAt), '23:41');
+assert.strictEqual(Planner.lastTrainState(p, new Date(`${D}T23:50:00`)).kind, 'gone');
+assert.deepStrictEqual(Planner.lastTrainState(p, new Date(`${D}T23:11:00`)), { kind: 'early', min: 30 });
+assert.strictEqual(Planner.lastTrainState(p, new Date(`${D}T21:00:00`)), null);
+s = mk({ arriveBy: '19:00', endBy: '23:00', goHome: { ...mk().goHome, lastTime: '23:52' } }); p = Planner.compute(s);
+assert.strictEqual(Planner.lastTrainState(p, new Date(`${D}T22:50:00`)), null);   // 끝나고 나가도 막차 탐
+assert.strictEqual(Planner.lastTrainState(Planner.compute(mk()), new Date(`${D}T16:00:00`)), null);   // 막차 안 넣음
+console.log('✓ 약속 중 막차 지남·끝나기 전에 나서야 함');
+
 // 4) 밤늦게 끝나는데 막차를 안 넣음 → 확인 안내 / 자가용은 안내 없음
 s = mk({ arriveBy: '20:00', endBy: '23:10' }); p = Planner.compute(s);
 assert.ok(p.warnings.some(w => w.includes('막차 시간을 확인')));
