@@ -678,13 +678,16 @@ const Settings = {
   },
   async signOut() {
     let n = 0; try { n = Object.keys(Cloud._dirty() || {}).length; } catch (e) {}
-    if (!confirm('로그아웃할까요? 내 일정은 이 폰에 남고, 가족이 공유한 일정은 사라져요.' + (n ? `\n\n아직 서버에 안 올린 변경이 ${n}개 있어요. 지금 올리고, 못 올리면 다음에 로그인할 때 올라가요.` : ''))) return;
+    if (!confirm('로그아웃할까요? 이 계정의 일정은 서버에 그대로 있고, 이 폰에서는 안 보이게 돼요. 다시 로그인하면 돌아와요.' + (n ? `\n\n아직 서버에 안 올린 변경이 ${n}개 있어요. 지금 올리고, 못 올리면 이 폰에 남겨 뒀다가 같은 계정으로 다시 로그인할 때 올라가요.` : ''))) return;
     let failed = false;
     if (n) {
       U.toast(`변경 ${n}개를 올리는 중…`);
       try { await Cloud.sync(); } catch (e) { failed = true; } // 아직 못 올린 변경을 먼저 올림
     }
     await Cloud.signOut();
+    // 이 계정 일정은 서버에 다 올라갔으면 폰에서 치움 (다음 사람·다른 계정에 안 보이게 — 12/04). 못 올린 게 있으면 남겨 둠
+    let left = 0; try { left = Object.keys(Cloud._dirty() || {}).length; } catch (e) {}
+    if (!left) { State.schedules = State.schedules.filter(s => s.demo); State.save(); try { await Alarm.rescheduleAll(); } catch (e) {} }
     U.toast(failed ? '로그아웃했어요. 못 올린 변경은 인터넷 연결 뒤 다시 로그인하면 올라가요' : '로그아웃했어요');
     App.navigate('start'); // 로그인 화면으로 (다시 카카오로 로그인하거나 '로그인 없이 시작')
   },
