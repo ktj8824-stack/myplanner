@@ -623,7 +623,7 @@ const Cloud = {
     const ss = this.session() || {};
     if (ss.provider === 'apple' && this.appleOn()) {
       const r = await this._revokeApple();
-      if (r === 'cancel') throw new Error('애플 확인을 취소해서 삭제하지 않았어요.');
+      if (r === 'cancel') { const e = new Error("Apple 확인 창을 닫아서 삭제하지 않았어요. 다시 눌러서 Apple 창에서 '계속'을 눌러 주세요."); e.userCancel = true; throw e; }
     }
     const { url, key } = this.cfg();
     const res = await U.fetchT(`${url}/functions/v1/myplanner-account`, { method: 'POST',
