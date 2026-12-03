@@ -1157,3 +1157,12 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .tl > .dv-home-btn.via::before { display: none; }
 .dv-home-btn.via .plus { font-size: 18px; line-height: 1; margin-right: 2px; }
 .dv-home-btn.via small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+/* 12/03 골프: 티오프 · 식사 */
+.golf-box { margin-top: 4px; padding: 12px; border-radius: 16px; background: #F2F8F1; }
+.golf-box .lbl { margin-top: 6px; }
+.golf-box .input.ro { display: flex; align-items: center; color: var(--ink-2); font-weight: 700; background: #fff; }
+.golf-box .seg.one-row button { background: #fff; }
+.golf-box .seg.one-row button.on { background: var(--navy); color: #fff; }
+.tl-item.golf .tl-dot { background: #2E9E5B; }
+.golf-box .golf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.golf-box .input { background: #fff; }

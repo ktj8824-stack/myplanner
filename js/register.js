@@ -85,8 +85,8 @@ const Register = {
         ${isTrip ? `<div class="grid2 mt">
           <div><label class="lbl">${Recur.isRepeating(d) ? '시작 날짜' : '날짜'}</label>${this.whenBtn(true)}</div>
           <div><label class="lbl">목적지 도착 희망 (선택)</label><input type="time" class="input" value="${d.arriveBy || ''}" onchange="Register.set('arriveBy',this.value)"></div>
-        </div>` : `<label class="lbl">${Recur.isRepeating(d) ? '약속 시간 (첫날)' : '약속 시간'}</label>${this.whenBtn(false)}
-        ${d.endBy ? `<div class="end-old">끝나는 시간 ${U.esc(d.endBy)} <button class="link" onclick="Register.setEnd('')">지우기</button></div>` : ''}`}
+        </div>` : `<label class="lbl">${Recur.isRepeating(d) ? '약속 시간 (첫날)' : '약속 시간'}${Planner.isGolf(d) ? ' <small class="muted">· 골프장 도착</small>' : ''}</label>${this.whenBtn(false)}
+        ${d.endBy ? `<div class="end-old">끝나는 시간 ${U.esc(d.endBy)} <button class="link" onclick="Register.setEnd('')">지우기</button></div>` : (Planner.isGolf(d) ? this.golfForm() : this.stayRow())}`}
         <label class="lbl">출발할 곳${d.chained ? ' · 앞 일정에서 바로 출발' : ''}</label>
         ${this.originRow(isTrip)}
         ${d.startNow
@@ -282,7 +282,48 @@ const Register = {
     if (!d) return;
     if (!d.kindSet) { const g = this.guessKind(d); if (g) d.kind = g; else if (d.kindAuto !== false) delete d.kind; }
     if (!d.title || d.titleAuto) { d.title = this.autoTitle(d); d.titleAuto = true; }
+    // 골프: 티오프·식사 칸 준비 (제목에 '티오프 12:20'이 있으면 그 시각)
+    if (d.kind === '골프' && !Planner.isTrip(d.mode) && !(d.golf && d.golf.teeOff)) {
+      const m = String(d.title || '').match(/티\s*(?:오프|업)\s*(\d{1,2})[:시]\s*(\d{2})?/);
+      const fromTitle = m ? `${String(m[1]).padStart(2, '0')}:${m[2] || '00'}` : '';
+      d.golf = { teeOff: fromTitle || Planner.hmAdd(d.arriveBy || '09:00', Planner.GOLF_EARLY_MIN), mealBefore: false, mealAfter: false, meetSet: !!fromTitle };
+    }
   },
+
+  /* ---------- 머무는 시간 · 골프 (12/03) ---------- */
+  STAYS: [30, 60, 90, 120, 180, 300],
+  durShort(v) { return v < 60 ? v + '분' : v % 60 ? `${Math.floor(v / 60)}시간 ${v % 60}분`.replace(/^1시간 30분$/, '1.5시간') : v / 60 + '시간'; },
+  /** '얼마나 있다 나와요?' — 안 고르면 종류 기본값 (출근 9시간 · 모임 2시간 · 나머지 1시간) */
+  stayRow() {
+    const d = this.d, picked = Number(d.stayMin) > 0 ? Number(d.stayMin) : 0, auto = Planner.KIND_STAY[d.kind] || Planner.DEFAULT_STAY;
+    const end = d.arriveBy ? Planner.hmAdd(d.arriveBy, picked || auto) : '';
+    return `<label class="lbl">머무는 시간 <small class="muted">${picked ? `· ${end}까지` : `· 안 고르면 ${this.durShort(auto)}${end ? ` (${end}까지)` : ''}`}</small></label>
+      <div class="seg one-row">${this.STAYS.map(v => `<button class="${picked === v ? 'on' : ''}" onclick="Register.setStay(${v})">${this.durShort(v)}</button>`).join('')}</div>`;
+  },
+  setStay(v) { this.d.stayMin = Number(this.d.stayMin) === v ? 0 : v; this.draw(); },
+  /** 골프: 티오프 · 라운딩 전/후 식사 → 약속(도착) 시간 자동 */
+  golfForm() {
+    const d = this.d, g = d.golf, end = Planner.endHM(d);
+    return `<div class="golf-box">
+      <div class="golf-row">
+        <div><label class="lbl">티오프</label><input type="time" class="input" value="${U.esc(g.teeOff)}" onchange="Register.setGolf('teeOff', this.value)"></div>
+        <div><label class="lbl">끝나는 시간 (예상)</label><div class="input ro">${end || '-'}</div></div>
+      </div>
+      <label class="lbl">식사</label>
+      <div class="seg one-row">
+        <button class="${g.mealBefore ? 'on' : ''}" onclick="Register.setGolf('mealBefore', ${!g.mealBefore})">라운딩 전 식사</button>
+        <button class="${g.mealAfter ? 'on' : ''}" onclick="Register.setGolf('mealAfter', ${!g.mealAfter})">라운딩 후 식사</button>
+      </div>
+      <p class="muted small" style="margin:6px 2px 0">라운딩 ${Planner.GOLF_ROUND_MIN / 60}시간 기준 · ${g.meetSet ? '약속 시간은 직접 고른 시각' : `약속 시간은 티오프 ${g.mealBefore ? '2시간' : '1시간'} 전으로 자동`}</p>
+    </div>`;
+  },
+  setGolf(k, v) {
+    const d = this.d, g = d.golf = { ...(d.golf || {}), [k]: v };
+    if (k === 'teeOff' && !/^\d\d:\d\d$/.test(v || '')) { g.teeOff = Planner.hmAdd(d.arriveBy || '09:00', 60); return this.draw(); }
+    if (!g.meetSet) { const meet = Planner.golfMeet(g); if (meet !== d.arriveBy) return this.set('arriveBy', meet); }
+    this.draw();
+  },
+
   kindBtn() {
     const k = this.d.kind;
     return `<button type="button" class="input kind-btn${k ? ' on' : ''}" onclick="Register.kindMenu(this)" aria-haspopup="listbox" aria-label="일정 종류">${k ? U.esc(k) : '종류'} <span aria-hidden="true">▾</span></button>`;
@@ -386,7 +427,7 @@ const Register = {
     TimePick.openWhen({ date: d.date, time: d.arriveBy, dateOnly, fresh: !this.editing, title: dateOnly ? '날짜' : '도착 일시',
       preview: dateOnly ? null : v => this.whenPreview(v),
       onPick: ({ date, time }) => {
-        if (!dateOnly && time && time !== d.arriveBy) d.arriveBy = time;
+        if (!dateOnly && time && time !== d.arriveBy) { d.arriveBy = time; if (d.golf) d.golf = { ...d.golf, meetSet: true }; }   // 골프: 약속 시간을 직접 고르면 티오프로 다시 안 바꿈
         if (date !== d.date) this.set('date', date);
         else this.set('arriveBy', d.arriveBy);
       } });
@@ -621,6 +662,7 @@ const Register = {
     d.kind = q; d.kindSet = true;
     this.syncKind();
     // 골프장은 대부분 차로 감 → 이동 수단을 직접 고르지 않았으면 자가용으로
+    if (q === '골프' && d.golf && !d.golf.meetSet) d.arriveBy = Planner.golfMeet(d.golf);
     if (q === '골프' && !d.modeSet && d.mode === 'transit') return this.set('mode', 'car');
     if (q === '출근' || q === '등교') {
       if (d.repeat.type === 'none') d.repeat = { type: 'weekdays', days: [], until: '', skipHolidays: true };

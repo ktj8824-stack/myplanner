@@ -219,6 +219,9 @@ const Timeline = {
   /** 화면에 보일 타임라인 줄 (12/03): 자가용은 '출발' 줄에 운전 시간을 붙이고, 같은 시각의 '자가용' 줄과 '주차 후 이동' 줄은 뺌.
       (주차 10분은 계산에는 그대로 들어가고, 도착 줄에 '주차 포함'으로 표시) */
   viewItems(s, plan) {
+    // 12/03: 약속 줄에 끝나는 시각 (머무는 시간 기준, 골프는 아래 티오프·라운딩 끝 줄이 따로 있음)
+    const endHM = !Planner.isGolf(s) && !s.endBy ? Planner.endHM(s) : '';
+    if (endHM) plan = { ...plan, items: plan.items.map(it => it.kind === 'event' ? { ...it, detail: `${it.detail ? it.detail + ' · ' : ''}${endHM}까지` } : it) };
     if (s.mode !== 'car' || Planner.isTrip(s.mode)) return plan.items;
     const moves = plan.items.filter(it => it.kind === 'move');
     const park = plan.items.find(it => it.kind === 'wait' && it.title === Planner.MODES.car.extraLabel);

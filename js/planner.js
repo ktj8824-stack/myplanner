@@ -33,6 +33,36 @@ const Planner = {
 
   addMin(date, min) { return new Date(date.getTime() + Math.round(min) * 60000); },
 
+  /* ---------- 머무는 시간 (12/03) ----------
+     일정마다 '얼마나 있다 나오는지'. 등록할 때 고르면(s.stayMin) 그 시간, 안 고르면 종류 기본값.
+     골프는 티오프 기준: 라운딩 5시간 (+ 라운딩 후 식사 1시간). 약속(도착)은 티오프 1시간 전, 라운딩 전 식사면 2시간 전 */
+  KIND_STAY: { 출근: 540, 모임: 120 },
+  DEFAULT_STAY: 60,
+  GOLF_ROUND_MIN: 300, GOLF_MEAL_MIN: 60, GOLF_EARLY_MIN: 60,
+  hmAdd(hm, min) {
+    const [h, m] = String(hm || '00:00').split(':').map(Number);
+    const t = ((h * 60 + m + Math.round(min)) % 1440 + 1440) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  },
+  isGolf(s) { return !!(s && s.kind === '골프' && s.golf && /^\d\d:\d\d$/.test(s.golf.teeOff || '')); },
+  /** 골프 약속(도착) 시각: 티오프 1시간 전, 라운딩 전 식사면 1시간 더 일찍 */
+  golfMeet(g) { return this.hmAdd(g.teeOff, -(this.GOLF_EARLY_MIN + (g.mealBefore ? this.GOLF_MEAL_MIN : 0))); },
+  /** 일정이 끝나는 'HH:MM' (끝나는 시간을 직접 넣었으면 그것, 골프는 티오프 + 5시간 (+ 식사), 아니면 약속 + 머무는 시간). 모르면 '' */
+  endHM(s) {
+    if (!s) return '';
+    if (s.endBy && /^\d\d:\d\d$/.test(s.endBy)) return s.endBy;
+    if (this.isTrip(s.mode)) return '';
+    if (this.isGolf(s)) return this.hmAdd(s.golf.teeOff, this.GOLF_ROUND_MIN + (s.golf.mealAfter ? this.GOLF_MEAL_MIN : 0));
+    if (!s.arriveBy) return '';
+    return this.hmAdd(s.arriveBy, this.stayMin(s));
+  },
+  /** 머무는 시간(분): 고른 값 → 종류 기본값 → 1시간 */
+  stayMin(s) {
+    const v = Number(s && s.stayMin);
+    if (isFinite(v) && v > 0) return v;
+    return this.KIND_STAY[s && s.kind] || this.DEFAULT_STAY;
+  },
+
   /** 한 구간(경로 결과)을 출발 시각부터 순서대로 펼쳐 타임라인 항목으로 만듭니다. */
   expandRoute(route, startAt, mode) {
     const items = [];
@@ -251,7 +281,7 @@ const Planner = {
     // 앞 일정이 이 일정보다 늦게 끝나면(시간을 앞으로 당긴 경우) 이어서 갈 수 없음
     const po = Recur.isRepeating(p) && Recur.instance ? Recur.instance(p, s.date) : p;
     const hmOf = x => this.isTrip(x.mode) ? (x.trip && x.trip.departTime) : x.arriveBy;
-    const pEnd = this.isTrip(po.mode) ? (po.trip && (po.trip.arriveTime || po.trip.departTime)) : (po.endBy || po.arriveBy);
+    const pEnd = this.isTrip(po.mode) ? (po.trip && (po.trip.arriveTime || po.trip.departTime)) : (this.endHM(po) || po.arriveBy);   // 12/03: 머무는 시간까지 있다가 출발
     const myStart = hmOf(s);
     if (pEnd && myStart && /^\d\d:\d\d$/.test(pEnd) && /^\d\d:\d\d$/.test(myStart) && pEnd > myStart && !(hmOf(po) && pEnd < hmOf(po))) return { chained: false, broken: true, why: 'order' };
     // 앞 일정이 끝나는 시각 (끝나는 시간을 넣었을 때만): 그보다 먼저 출발할 수는 없음
@@ -374,6 +404,15 @@ const Planner = {
     else items.unshift({ at: wakeAt, kind: 'wake', icon: '⏰', title: this.isDayPrep({ wakeAt }) ? '준비 시작' : '기상 · 준비 시작', detail: `준비 시간 ${prep}분` }, departRow);
     // 출발 행 바로 뒤의 첫 이동 항목과 시각이 같으므로, 출발이 먼저 보이도록 안정 정렬
     if (s.arriveBy) items.push({ at: this.at(s.date, s.arriveBy), kind: 'event', icon: '🎯', title: s.title || '일정 시작', detail: (s.dest && s.dest.name) || '' });
+    if (this.isGolf(s)) {   // 골프: 티오프 · 라운딩 끝 줄 (12/03)
+      const g = s.golf, ev = this.at(s.date, s.arriveBy || g.teeOff);
+      let tee = this.at(s.date, g.teeOff); if (tee < ev) tee = this.addMin(tee, 1440);
+      if (g.mealBefore) items.push({ at: ev, kind: 'golf', icon: '🍽', title: '라운딩 전 식사', detail: '' });
+      items.push({ at: tee, kind: 'golf', icon: '⛳', title: '티오프', detail: `라운딩 약 ${this.GOLF_ROUND_MIN / 60}시간` });
+      const rEnd = this.addMin(tee, this.GOLF_ROUND_MIN);
+      if (g.mealAfter) items.push({ at: rEnd, kind: 'golf', icon: '🍽', title: '라운딩 끝 · 식사', detail: `약 ${this.GOLF_MEAL_MIN}분` });
+      else items.push({ at: rEnd, kind: 'golf', icon: '🏁', title: '라운딩 끝', detail: '' });
+    }
     let homeAt = null, homeDepartAt = null, lastLeaveAt = null;
     if (s.endBy && /^\d\d:\d\d$/.test(s.endBy)) {
       let end = this.at(s.date, s.endBy);

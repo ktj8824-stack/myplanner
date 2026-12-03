@@ -16,8 +16,9 @@ const DayPlan = {
   endOf(x) {
     const { s, plan } = x;
     if (Planner.isTrip(s.mode)) return plan.arriveAt;
-    if (!s.endBy || !/^\d\d:\d\d$/.test(s.endBy)) return null;
-    let end = Planner.at(s.date, s.endBy);
+    const hm = Planner.endHM(s);   // 12/03: 끝나는 시간을 안 넣었어도 머무는 시간(고른 값·종류 기본값)으로
+    if (!hm) return null;
+    let end = Planner.at(s.date, hm);
     const start = this.startOf(x);
     if (end <= start) end = Planner.addMin(end, 24 * 60);
     return end;
@@ -150,7 +151,8 @@ const DayPlan = {
       .map(o => { try { return { s: o, plan: Planner.compute(o) }; } catch (e) { return null; } })
       .filter(x => x && !x.plan.invalid)
       .map(x => { const st = this.startOf(x), end = this.endOf(x); return { s: x.s, start: st, end: end || st, place: this.placeOf(x) }; })
-      .filter(x => x.place && x.start < start && x.end <= start)
+      .map(x => ({ ...x, end: x.end > start ? start : x.end }))   // 12/03: 머무는 시간 기본값이 다음 약속을 넘으면 다음 약속 시각까지로 (픽업처럼 짧게 들르는 일정)
+      .filter(x => x.place && x.start < start)
       .sort((a, b) => b.end - a.end);
     const p = list[0];
     if (!p || (start - p.end) / 60000 > this.CHAIN_MAX_GAP_MIN) return null;
@@ -348,7 +350,7 @@ const DayView = {
       const depAt = detour && !detour.pending && detour.slack < 0 ? detour.homeAt : plan.departAt;   // 집에 늦게 도착하면 실제로 나가는 시각
       h += `<div class="tl-item depart ${past(depAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(depAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc((s.origin && s.origin.name) || '집')}에서 출발</b><small>${U.modeIcon(trip ? s.trip.accessMode : s.mode)} ${Planner.MODES[trip ? s.trip.accessMode : s.mode].label}${(plan.route || (trip ? s.accessRoute : s.route)) ? ' · ' + U.durLabel((plan.route || (trip ? s.accessRoute : s.route)).travelMin) : ''}${depAt !== plan.departAt ? ` · 원래 ${U.hm(plan.departAt)} 출발` : ''}</small></div></div>`;
       if (x.start.getTime() > now) h += this.navBtn(i, x === next);
-      h += `<div class="tl-item event ${past(x.start)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(x.start)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(s.title)}</b><small>${trip ? `${U.esc(s.trip.number || Planner.MODES[s.mode].label)} 탑승 · ${U.esc((s.trip.departStation && s.trip.departStation.name) || '')}` : U.esc((s.dest && s.dest.name) || '')}${x.end ? ` · ${U.hm(x.end)}까지` : ''}</small></div></div>`;
+      h += `<div class="tl-item event ${past(x.start)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(x.start)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(s.title)}</b><small>${trip ? `${U.esc(s.trip.number || Planner.MODES[s.mode].label)} 탑승 · ${U.esc((s.trip.departStation && s.trip.departStation.name) || '')}` : U.esc((s.dest && s.dest.name) || '')}${Planner.isGolf(s) ? ` · 티오프 ${s.golf.teeOff}` : ''}${x.end ? ` · ${U.hm(x.end)}까지` : ''}</small></div></div>`;
       if (plan.homeAt && i === list.length - 1) {
         if (plan.lastLeaveAt) h += `<div class="tl-item last ${past(plan.lastLeaveAt)}"><div class="tl-time">${U.hm(plan.lastLeaveAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>막차 타려면 늦어도 출발</b><small>막차 ${U.esc(s.goHome.lastTime)}</small></div></div>`;
         h += `<div class="tl-item home ${past(plan.homeAt)}"><div class="tl-time">${U.hm(plan.homeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>집 도착</b><small>${U.modeIcon(s.goHome.mode || 'transit')} ${Planner.MODES[s.goHome.mode || 'transit'].label}${s.goHome.route ? ' · ' + U.durLabel(s.goHome.route.travelMin) : ''}</small></div></div>`;
