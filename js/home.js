@@ -52,7 +52,7 @@ const Home = {
       ${Points.homeStrip()}
       <div class="card mini">
         <button onclick="App.navigate('register',{paste:true})"><span class="ic-box bg-purple"><img src="img/icons/message.png" alt=""></span>받은 문자</button>
-        <button onclick="App.navigate('calendar')"><span class="ic-box bg-green"><img src="img/icons/calendar.png" alt=""></span>캘린더</button>
+        <button onclick="App.navigate('raffle')"><span class="ic-box bg-green"><img src="img/icons/raffle.png" alt=""></span>럭키드로우</button>
         <button onclick="App.navigate('market')"><span class="ic-box bg-cyan"><img src="img/icons/market.png" alt=""></span>마켓</button>
         <button onclick="App.navigate('settings')"><span class="ic-box bg-orange"><img src="img/icons/group.png" alt=""></span>가족 공유</button>
       </div>
