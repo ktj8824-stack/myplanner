@@ -686,8 +686,8 @@ const Settings = {
     }
     await Cloud.signOut();
     // 이 계정 일정은 서버에 다 올라갔으면 폰에서 치움 (다음 사람·다른 계정에 안 보이게 — 12/04). 못 올린 게 있으면 남겨 둠
-    let left = 0; try { left = Object.keys(Cloud._dirty() || {}).length; } catch (e) {}
-    if (!left) { State.schedules = State.schedules.filter(s => s.demo); State.save(); try { await Alarm.rescheduleAll(); } catch (e) {} }
+    // 주인 표시도 지워서 로그아웃 상태로 새로 만든 일정은 다음에 로그인하는 계정으로 올라가게 (12-04 점검)
+    if (Cloud.forgetDevice()) { try { await Alarm.rescheduleAll(); } catch (e) {} }
     U.toast(failed ? '로그아웃했어요. 못 올린 변경은 인터넷 연결 뒤 다시 로그인하면 올라가요' : '로그아웃했어요');
     App.navigate('start'); // 로그인 화면으로 (다시 카카오로 로그인하거나 '로그인 없이 시작')
   },

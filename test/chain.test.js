@@ -136,5 +136,22 @@ const mk = (id, title, arriveBy, endBy, dest, extra = {}) => ({ id, title, date:
     assert.ok(!U.cleanSchedule(mk('h', '골프', '10:00', '', P.cafe, { kind: '골프', golf: { teeOff: '12:20', mealBefore: false } })).golf.pre);
     console.log('✓ 골프 라운딩 전 식사 저장');
   }
+  { // 12-04 점검 M23: 18:00 유치원 픽업(머무는 시간 안 고름 = 기본 1시간) → 18:30 저녁을 픽업 장소에서 이어서 출발
+    const pick = mk('pk', '유치원 픽업', '18:00', '', P.cafe, { stayMin: 0 });
+    const din = mk('dn', '가족 저녁', '18:30', '', P.gangnam, { origin: { ...P.cafe }, chained: { from: 'pk' }, prepMin: 0, route: { travelMin: 13, source: 'tmap', steps: [{ type: 'subway', label: '지하철', min: 13 }] } });
+    State.schedules = [pick, din];
+    let st = Planner.chainState(din);
+    assert.strictEqual(st.chained, true);                                   // 기본 머무는 시간으로는 끊지 않음
+    let p = Planner.compute(din);
+    assert.ok(!p.warnings.some(w => /먼저 시작해서/.test(w)), p.warnings.join(' / '));
+    assert.ok(p.departAt >= Planner.at(D, '18:00'), '픽업 시각보다 먼저 픽업 장소에서 출발하면 안 됨: ' + p.departAt);
+    assert.ok(!Planner.alarms(din, p).some(a => a.key === 'wake' || a.key === 'prep'));   // 준비·기상 알람 없음
+    // 머무는 시간을 직접 1시간으로 고르면 19:00 끝 → 18:30 과 겹친다고 알려 줌 ('먼저 시작해서'가 아니라 '겹쳐요')
+    pick.stayMin = 60;
+    st = Planner.chainState(din);
+    assert.strictEqual(st.broken, true); assert.strictEqual(st.why, 'overlap');
+    assert.ok(Planner.compute(din).warnings.some(w => /19:00에 끝나서/.test(w)));
+    console.log('✓ 잠깐 들르는 앞 일정(기본 머무는 시간)에서 이어서 출발 · 직접 고른 머무는 시간이 겹치면 안내');
+  }
   console.log('약속 자동 연결 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -134,5 +134,25 @@ const row = (data, extra = {}) => ({ owner_id: 'me', id: data.id, data, deleted:
     assert.strictEqual(A.State.settings.home.name, '새집');
     console.log('✓ 집·자주 가는 곳·기본값도 계정 따라옴');
   }
+  { // 10) 12-04 점검: A 계정으로 쓰다 로그아웃(다 올라감) → 로그인 없이 새 일정 → B 계정으로 로그인하면 그 일정이 B로 올라감 (지워지지 않음)
+    const c = make(); signIn(c, { id: 'A' }); c.server = [];
+    c.State.schedules = [{ ...S, id: 'a1' }]; c.State.upsert(c.State.schedules[0]);
+    await c.Cloud.sync();
+    assert.strictEqual(c.localStorage.getItem('mp_data_owner'), 'A');
+    await c.Cloud.signOut();
+    assert.strictEqual(c.Cloud.forgetDevice(), true);                       // 못 올린 변경 없음 → 폰에서 치움
+    assert.deepStrictEqual(c.State.schedules.map(x => x.id), []);
+    assert.strictEqual(c.localStorage.getItem('mp_data_owner'), null);
+    const n = { ...S, id: 'n1', title: '로그아웃 중 새 일정', updatedAt: Date.now() };
+    c.State.upsert(n);
+    signIn(c, { id: 'B' });
+    await c.Cloud.sync();
+    assert.ok(c.State.schedules.some(x => x.id === 'n1'), '로그아웃 중 만든 일정이 사라짐');
+    assert.ok(c.server.some(r => r.id === 'n1' && r.owner_id === 'B'), 'B 계정에 안 올라감');
+    // 못 올린 변경이 남아 있으면 치우지 않음 (같은 계정으로 다시 로그인할 때 올라감)
+    const d = make(); d.State.upsert({ ...S, id: 'x1' });
+    assert.strictEqual(d.Cloud.forgetDevice(), false); assert.strictEqual(d.State.schedules.length, 1);
+    console.log('✓ 로그아웃 뒤 새로 만든 일정은 다음에 로그인한 계정으로');
+  }
   console.log('동기화 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });
