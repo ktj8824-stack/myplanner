@@ -1152,3 +1152,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .dv-note .late { color: #E5484D; font-weight: 700; }
 .tl > .dv-note { position: relative; }
 .tl > .dv-note::before { content: ''; position: absolute; left: -21px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
+/* 12/03 경유지 등록: 앞 일정과 다음 일정 사이를 나누는 긴 줄 버튼 */
+.tl > .dv-home-btn.via { display: flex; width: 100%; justify-content: center; margin: 6px 0 14px; padding: 12px 14px; border: 1.5px dashed #9FB3D9; border-radius: 14px; background: #F5F8FF; color: var(--navy); font-size: 15.5px; font-weight: 800; z-index: 1; }
+.tl > .dv-home-btn.via::before { display: none; }
+.dv-home-btn.via .plus { font-size: 18px; line-height: 1; margin-right: 2px; }
+.dv-home-btn.via small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 6px; }
