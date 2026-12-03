@@ -9,6 +9,8 @@ const App = {
 
   async init() {
     State.load();
+    // 예전에 앞 일정을 지워서 '앞 일정 장소에서 출발'로 남은 일정 바로잡기 (12/03)
+    setTimeout(() => { try { DayPlan.fixOrphans().then(c => { if (c.length) { Alarm.rescheduleAll(); if (App.current === 'home') App.navigate('home'); } }); } catch (e) {} }, 1500);
     this.trackViewport();
     this.applyTextSize();
     addEventListener('resize', () => this.fitTimes());

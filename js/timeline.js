@@ -460,11 +460,16 @@ const Timeline = {
     Sheet.close();
     const bak = JSON.parse(JSON.stringify(this.base()));
     State.remove(bak.id);
+    // 이 일정에서 '이어서 출발'하던 다음 일정은 집에서 출발로 되돌림 (12/03)
+    let moved = [];
+    try { moved = await DayPlan.fixOrphans(); } catch (e) {}
     await Alarm.rescheduleAll();
     App.navigate('home');
+    if (moved.length) U.toast(`'${moved.map(x => x.title || '다음 일정').join("', '")}'은(는) 집에서 출발로 바꿨어요`);
     // 잘못 눌렀을 때 5초 안에 되살리기 (알람도 다시 맞춤)
     U.undoBar('삭제했어요', async () => {
       if (State.get(bak.id)) return;
+      moved.forEach(m => State.upsert(m));   // 다음 일정도 원래대로 (이어서 출발)
       State.upsert(bak);
       await Alarm.rescheduleAll();
       U.toast('일정을 되살렸어요. 알람도 다시 맞췄어요');

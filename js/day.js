@@ -186,6 +186,41 @@ const DayPlan = {
     return !end || !start || end > start;
   },
 
+  /**
+   * 앞 일정이 없어진(삭제된) '앞 일정에서 이어서 출발' 일정을 집에서 출발로 되돌림 (12/03).
+   * 반복 일정의 날짜별 연결(overrides)도 같이. 바꾼 일정들의 원래 값을 돌려줌 (삭제 되돌리기용)
+   */
+  async fixOrphans() {
+    const has = id => !!State.get(id);
+    const changed = [];
+    for (const s of [...State.schedules]) {
+      if (s._shared) continue;
+      let dirty = false, bak = null;
+      const keep = () => { if (!bak) bak = JSON.parse(JSON.stringify(s)); };
+      if (s.chained && s.chained.from && !has(s.chained.from)) {
+        keep();
+        try { Object.assign(s, await this.unchainPatch(s)); } catch (e) { Object.assign(s, { chained: false, origin: State.settings.home ? { ...State.settings.home } : s.origin, prepMin: +State.settings.prepMin || 60 }); }
+        s.alarm = { ...(s.alarm || {}), wake: true };
+        dirty = true;
+      }
+      const ovs = s.overrides || {};
+      for (const ymd of Object.keys(ovs)) {
+        const ov = ovs[ymd];
+        if (!ov || !ov.chained || !ov.chained.from || has(ov.chained.from)) continue;
+        keep();
+        let patch;
+        try { patch = await this.unchainPatch(Recur.instance(s, ymd)); } catch (e) { patch = { origin: State.settings.home ? { ...State.settings.home } : undefined, prepMin: +State.settings.prepMin || 60 }; }
+        const nov = { ...ov, ...patch };
+        delete nov.chained;   // 이 날 연결 풀기 → 기본(집에서 출발)으로
+        if (nov.origin === undefined) delete nov.origin;
+        s.overrides = { ...(s.overrides || {}), [ymd]: nov };
+        dirty = true;
+      }
+      if (dirty) { State.upsert(s); changed.push(bak); }
+    }
+    return changed;
+  },
+
   /** 연결을 풀 때 바꿀 값: 집에서 출발(경로도 집 기준으로 다시) + 준비 시간·기상 알람 복구 */
   async unchainPatch(d) {
     const st = State.settings;

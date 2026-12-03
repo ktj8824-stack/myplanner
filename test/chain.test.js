@@ -113,5 +113,21 @@ const mk = (id, title, arriveBy, endBy, dest, extra = {}) => ({ id, title, date:
   assert.strictEqual(U.cleanSchedule(urgent).leftAt, urgent.leftAt);       // 동기화해도 유지
   assert.ok(!U.cleanSchedule({ ...urgent, startNow: false }).leftAt);
   console.log('✓ 급한 약속은 지금 나선 시각 기준으로 화면·도착 예상');
+  // 앞 일정을 지우면 '이어서 출발'하던 다음 일정은 집에서 출발로 (12/03)
+  State.schedules = [mk('a', '강남 점심', '12:00', '15:00', P.gangnam), mk('b', '일산 저녁', '18:00', '', P.ilsan, { origin: { ...P.gangnam }, chained: { from: 'a' }, prepMin: 0, alarm: { ...State.settings.alarm, wake: false } }),
+    mk('r', '매주 저녁', '19:00', '', P.cafe, { repeat: { type: 'weekly', days: [new Date(D).getDay()] }, overrides: { [D]: { origin: { ...P.gangnam }, chained: { from: 'a' }, prepMin: 0 } } })];
+  State.remove('a');
+  const orphaned = await DayPlan.fixOrphans();
+  const orphB = State.get('b');
+  assert.strictEqual(orphaned.length, 2);
+  assert.ok(!orphB.chained);
+  assert.strictEqual(orphB.origin.name, '집');
+  assert.strictEqual(orphB.prepMin, 60);
+  assert.strictEqual(orphB.alarm.wake, true);
+  const orphOv = State.get('r').overrides[D];
+  assert.ok(!orphOv.chained); assert.strictEqual(orphOv.origin.name, '집');
+  assert.strictEqual(orphaned.find(x => x.id === 'b').chained.from, 'a');   // 되돌리기용 원래 값
+  assert.strictEqual((await DayPlan.fixOrphans()).length, 0);             // 두 번 해도 그대로
+  console.log('✓ 앞 일정을 지우면 다음 일정은 집에서 출발로');
   console.log('약속 자동 연결 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });
