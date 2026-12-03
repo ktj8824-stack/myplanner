@@ -706,6 +706,7 @@ html[data-text="large"] .acts, html[data-text="xlarge"] .acts { grid-template-co
 .apple-btn:active { opacity: .85; }
 .apple-btn.small-gap { margin-top: 8px; height: 50px; font-size: 16px; }
 .start-skip { width: 100%; height: 52px; margin-top: 8px; border-radius: 14px; font-size: 17px; font-weight: 700; color: var(--ink-2); }
+.w-skip { display: block; width: 100%; height: 54px; margin-top: 10px; border-radius: 14px; border: 1.5px solid var(--blue); background: var(--blue-soft); color: var(--blue-ink); font-size: 17px; font-weight: 800; }
 .start-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
 
 /* 기상 알람 전체 화면 */

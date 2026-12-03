@@ -391,7 +391,7 @@ const Welcome = {
 
         <button class="btn primary big" onclick="Welcome.finish('register')">첫 일정 만들기</button>
         <button class="btn ghost big" onclick="Welcome.finish('demo')">예시 일정으로 먼저 둘러보기</button>
-        <button class="start-skip" onclick="Welcome.finish('home')">나중에 할게요 · 홈으로</button>
+        <button class="w-skip" onclick="Welcome.finish('home')">나중에 할게요 · 홈으로 가기 ›</button>
         <p class="muted small center" style="margin-top:14px">알람을 받으려면 다음에 나오는 알림 허용을 눌러 주세요.</p>
       </div>`);
   },
