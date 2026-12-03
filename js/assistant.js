@@ -465,7 +465,7 @@ const Assistant = {
       try { const p = await Routes.routeFor(d, d.origin, d.dest, Planner.at(d.date, d.arriveBy)); if (p.route) Object.assign(d, p); } catch (e) {}
     }
     State.upsert(d);
-    if (typeof DayPlan !== 'undefined') { try { const n = await DayPlan.rechainNext(d); if (n) c.rechained = n; } catch (e) {} }
+    if (typeof DayPlan !== 'undefined') { try { const n = await DayPlan.autoChainDay(d.date); if (n.length) c.rechained = n.join(', '); } catch (e) {} }
     await U.quickWeather();
     await Alarm.rescheduleAll();
     const saved = Recur.isRepeating(d) ? (State.upcoming(14).find(x => x.s.baseId === d.id) || {}).s : d;
@@ -563,7 +563,7 @@ const Assistant = {
       }
     }
     State.upsert(base);
-    if (c.change && c.change.end_time && typeof DayPlan !== 'undefined') { try { await DayPlan.rechainNext(Recur.resolve(c.occId) || base); } catch (e) {} }
+    if (c.change && c.change.end_time && typeof DayPlan !== 'undefined') { try { await DayPlan.autoChainDay((Recur.resolve(c.occId) || base).date); } catch (e) {} }
     await U.quickWeather();
     await Alarm.rescheduleAll();
     c.state = 'saved';

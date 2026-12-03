@@ -919,10 +919,11 @@ const Register = {
         : mine.length ? '저장하고 알림을 맞췄어요.' : '저장했어요.');
     }
     // 사이에 끼워 넣은 일정이면 다음 약속도 여기서 출발로 (기다리지 않음)
-    if (typeof DayPlan !== 'undefined') DayPlan.rechainNext(d).then(async name => {
-      if (!name) return;
-      try { await Alarm.rescheduleAll(); } catch (e) {}
-      U.toast(`다음 약속 '${name}'도 여기서 바로 출발로 바꿨어요`);
+    // 12/03: 같은 날 일정은 두 번째부터 앞 일정 장소에서 출발로 자동 (경로·출발 시각도 그 시간 기준으로 다시)
+    if (typeof DayPlan !== 'undefined') DayPlan.autoChainDay(d.date).then(names => {
+      if (!names.length) return;
+      U.toast(names.length === 1 ? `'${names[0]}'은 앞 일정 장소에서 바로 출발로 맞췄어요` : `같은 날 일정 ${names.length}개를 앞 일정 장소에서 출발로 맞췄어요`);
+      if (App.current === 'timeline' && typeof Timeline !== 'undefined') Timeline.render();
     }).catch(() => {});
     // 반복 일정이면 가장 가까운 회차로 이동
     const next = Recur.isRepeating(d) ? State.upcoming().find(x => x.s.baseId === d.id) : null;
