@@ -335,7 +335,7 @@ const CalendarView = {
       ${view === 'month' ? `
       <div class="sec-row"><h2 class="sec">${U.dateLabel(this.selected)}${Recur.holiday(this.selected) ? ` <span class="holiday">${Recur.holiday(this.selected)}</span>` : ''}</h2>
         <button class="btn small primary" onclick="App.navigate('register',{date:'${this.selected}'})">＋ 추가</button></div>
-      ${list.length > 1 ? this.dayStrip(this.selected, 'calendar') : ''}
+      ${list.length > 1 ? Home.dayStrip(this.selected, 'calendar') : ''}
       <div class="list">${list.length ? list.map(s => Home.row(s)).join('') : `<button class="empty-add" onclick="App.navigate('register',{date:'${this.selected}'})"><b>이 날은 일정이 없어요</b><small>눌러서 ${isToday ? '오늘' : U.dateLabel(this.selected).split(' · ')[0]} 일정 추가</small></button>`}</div>` : ''}
     `);
   },
