@@ -617,8 +617,8 @@ const Settings = {
     const fams = Cloud.families;
     el.innerHTML = `
       <label class="lbl">계정</label>
-      <div class="row-between"><div class="grow"><b>${U.esc(Cloud.myName())}</b> <small class="muted">카카오</small><br><small class="muted">${st}${last ? ' · ' + U.hm(new Date(last)) : ''}</small></div>
-        <button class="btn small" onclick="Cloud.sync().catch(()=>U.toast('지금은 맞추지 못했어요. 잠시 뒤 다시 눌러 주세요.'))">지금 맞추기</button></div>
+      <div class="row-between"><div class="grow"><b>${U.esc(Cloud.myName())}</b> <small class="muted">${Cloud.providerName()} · 계정 ${Cloud.shortId()}</small><br><small class="muted">${st}${last ? ' · ' + U.hm(new Date(last)) : ''}</small>${Cloud.status === 'error' && Cloud.lastError ? `<br><small class="danger-link">${U.esc(Cloud.lastError)}</small>` : ''}</div>
+        <button class="btn small" onclick="Cloud.sync().then(()=>U.toast('맞췄어요')).catch(e=>U.toast('못 맞췄어요: '+((e&&e.message)||'잠시 뒤 다시 눌러 주세요')))">지금 맞추기</button></div>
       <label class="lbl">가족</label>
       ${fams.length ? fams.map(f => `
         <div class="fam">

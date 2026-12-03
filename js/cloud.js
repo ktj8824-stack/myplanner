@@ -31,6 +31,9 @@ const Cloud = {
   isSignedIn() { return !!this.session(); },
   userId() { const s = this.session(); return s && s.user && s.user.id; },
   myName() { const s = this.session(); return (State.settings.name || (s && s.user && s.user.name) || '나').slice(0, 30); },
+  /** 계정 카드에 보이는 로그인 종류 · 계정 번호 끝 4자리 (두 기기가 같은 계정인지 눈으로 비교) */
+  providerName() { const s = this.session() || {}; return s.provider === 'apple' ? 'Apple' : s.provider === 'kakao' ? '카카오' : (s.provider || '카카오'); },
+  shortId() { const id = this.userId() || ''; return id ? id.replace(/-/g, '').slice(-4).toUpperCase() : ''; },
   isNative() { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); },
 
   async init() {
@@ -342,7 +345,7 @@ const Cloud = {
     this._setDirty(d);
     if (!this.isSignedIn()) return; // 로그아웃 중이면 기록만 → 다음 로그인 때 올림
     clearTimeout(this._t);
-    this._t = setTimeout(() => this.push().catch(() => {}), 1500);
+    this._t = setTimeout(() => this.push().catch(e => { this.lastError = String((e && e.message) || e).slice(0, 80); this.status = 'error'; }), 1500);
   },
   /** { id: { at, del } } — 예전 형식(id 배열)도 읽음 */
   _dirty() {
@@ -425,12 +428,13 @@ const Cloud = {
         if (this._firstUp) { U.toast(`이 폰의 일정 ${this._firstUp}개를 계정에 올렸어요`); this._firstUp = 0; }
         await this.loadFamilies();
         localStorage.setItem(this.LAST_KEY, String(Date.now()));
-        this.status = 'synced';
+        this.status = 'synced'; this.lastError = '';
         if (changed) await Alarm.rescheduleAll();
         if ((changed || prefsChanged) && ['home', 'calendar', 'timeline', 'settings'].includes(App.current)) App.navigate(App.current, App.params);
         return true;
       } catch (e) {
         this._firstUp = 0;
+        this.lastError = String((e && e.message) || e).slice(0, 80);
         if (!this.session()) this.status = 'signed_out';   // 로그인이 풀린 경우 '동기화 오류' 대신 다시 로그인 안내
         else if (!e.noServer) this.status = navigator.onLine === false ? 'offline' : 'error';
         console.warn('[Cloud] 동기화 실패', e);
