@@ -25,7 +25,7 @@ const DayPlan = {
   },
   /** 일정이 끝나고 있는 곳 */
   placeOf({ s }) {
-    if (s.dest) return s.dest;
+    if (s.dest) return Planner.endPlace(s) || s.dest;   // 골프 라운딩 후 다른 식당이면 그 식당에서 끝남
     if (Planner.isTrip(s.mode) && s.trip) return s.trip.arriveStation || null;
     return null;
   },

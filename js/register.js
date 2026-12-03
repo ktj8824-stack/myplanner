@@ -191,7 +191,7 @@ const Register = {
     if (!home) return U.toast('마이에서 집 주소를 먼저 넣어 주세요.');
     this.homeLoading = true; this.draw();
     try {
-      const list = await Routes.options(d.dest, home, gh.mode || 'transit', null);
+      const list = await Routes.options(Planner.endPlace(d) || d.dest, home, gh.mode || 'transit', null);
       gh.route = list[0] || null;
       gh.to = { name: home.name, address: home.address || '', lat: home.lat, lng: home.lng };
     } catch (e) { U.toast('집까지 경로를 찾지 못했어요.'); }
@@ -315,6 +315,7 @@ const Register = {
         <button class="${g.mealAfter ? 'on' : ''}" onclick="Register.setGolf('mealAfter', ${!g.mealAfter})">라운딩 후 식사</button>
       </div>
       ${g.mealBefore ? this.preMealForm() : ''}
+      ${g.mealAfter ? this.postMealForm() : ''}
       <p class="muted small" style="margin:6px 2px 0">라운딩 ${Planner.GOLF_ROUND_MIN / 60}시간 기준 · ${g.mealBefore ? '약속 시간은 식사 시작 시각 · 바꾸면 위 약속 시간도 같이 바뀌어요' : g.meetSet ? '약속 시간은 직접 고른 시각' : '약속 시간은 티오프 1시간 전으로 자동'}</p>
     </div>`;
   },
@@ -337,6 +338,51 @@ const Register = {
       </div>
       <div class="pm-flow${late ? ' warn' : ''}">${flow}${late ? '<br>⚠️ 티오프에 늦어요. 식사 시작을 앞당겨 주세요.' : ''}</div>
     </div>`;
+  },
+  /** 라운딩 후 식사: 어디서 · 식사 시작 · 식사 시간 (12/03) */
+  postMealForm() {
+    const g = this.d.golf, raw = g.post || {}, p = Planner.golfPost(g);
+    const end = Planner.hmAdd(p.start, p.min);
+    const go = p.rest ? Planner.hmAdd(p.start, -p.legMin) : '';
+    const tight = p.rest ? go < p.roundEnd : p.start < p.roundEnd;
+    const flow = p.rest
+      ? `<b>${p.roundEnd}</b> 라운딩 끝 → <b>${tight ? p.roundEnd : go}</b> 식당으로 출발 (${p.legMin}분) → <b>${p.start}</b> 식사 → <b>${end}</b> 식사 끝`
+      : `<b>${p.roundEnd}</b> 라운딩 끝 → <b>${p.start}</b> 클럽하우스 식사 → <b>${end}</b> 식사 끝`;
+    return `<div class="pre-meal">
+      <b class="pm-t">라운딩 후 식사</b>
+      <label class="lbl">어디서 먹어요?</label>
+      <div class="seg one-row"><button class="${raw.where !== 'rest' ? 'on' : ''}" onclick="Register.setPost('where','club')">골프장 클럽하우스</button><button class="${raw.where === 'rest' ? 'on' : ''}" onclick="Register.setPost('where','rest')">다른 식당 (뒤풀이)</button></div>
+      ${raw.where === 'rest' ? `<button class="input pm-place" onclick="Register.pickPostMeal()">${raw.place ? `📍 <b>${U.esc(raw.place.name)}</b>${raw.legMin ? `<small>골프장에서 ${raw.legMin}분</small>` : ''}` : '<span class="muted">📍 식당 고르기 (골프장 근처 먼저)</span>'}</button>` : ''}
+      <div class="pm-row">
+        <div><label class="lbl">식사 시작 <small class="muted">${p.startSet ? '· 직접 고른 시각' : '· 라운딩 끝나는 대로'}</small></label><input type="time" class="input" value="${U.esc(p.start)}" onchange="Register.setPost('start', this.value)"></div>
+        <div><label class="lbl">식사 시간</label><div class="seg pm-min">${[60, 90, 120].map(m => `<button class="${p.min === m ? 'on' : ''}" onclick="Register.setPost('min', ${m})">${m < 120 ? m + '분' : '2시간'}</button>`).join('')}</div></div>
+      </div>
+      <div class="pm-flow${tight ? ' warn' : ''}">${flow}${tight ? '<br>⚠️ 라운딩이 끝나기 전이에요. 식사 시작을 늦춰 주세요.' : ''}</div>
+    </div>`;
+  },
+  setPost(k, v) {
+    const d = this.d, g = d.golf = { ...(d.golf || {}) };
+    const post = g.post = { ...(g.post || {}), [k]: v };
+    if (k === 'start' && !/^\d\d:\d\d$/.test(v || '')) delete post.start;
+    if (k === 'where' && v === 'rest' && !post.place) { this.draw(); return this.pickPostMeal(); }
+    if (k === 'where') { delete post.start; if (d.goHome && d.goHome.on) { d.goHome.route = null; this.fetchHome(); } }
+    this.draw();
+  },
+  pickPostMeal() {
+    const d = this.d, c = d.dest;
+    PlacePicker.open('라운딩 후 식당', async p => {
+      const g = d.golf = { ...(d.golf || {}) };
+      g.post = { ...(g.post || {}), where: 'rest', place: { name: p.name, address: p.address || '', lat: p.lat, lng: p.lng } };
+      delete g.post.start;
+      let leg = 0;
+      if (c && c.lat) {
+        try { const r = await Routes.options(c, p, 'car', null); leg = r && r[0] && r[0].travelMin ? Math.round(r[0].travelMin) : 0; } catch (e) {}
+        if (!leg) leg = Math.max(5, Math.round(DayPlan.distM(p, c) / 1000 * 1.3 / 40 * 60) + 3);
+      }
+      g.post.legMin = leg || 20;
+      this.draw();
+      if (d.goHome && d.goHome.on) { d.goHome.route = null; this.fetchHome(); }
+    }, { allowHome: false, near: c && c.lat ? { lat: c.lat, lng: c.lng, address: c.address || '', label: '골프장' } : null });
   },
   setPre(k, v) {
     const d = this.d, g = d.golf = { ...(d.golf || {}) };

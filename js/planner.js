@@ -58,6 +58,20 @@ const Planner = {
     const rest = p.where === 'rest' && !!(p.place && p.place.lat);
     return { where: p.where === 'rest' ? 'rest' : 'club', rest, place: rest ? p.place : null, min: [40, 60, 90].includes(+p.min) ? +p.min : this.GOLF_MEAL_MIN, legMin: rest ? (+p.legMin || 20) : 0 };
   },
+  /** 라운딩 후 식사: 어디서 · 식사 시간 · 골프장 → 식당 이동(분) · 식사 시작(직접 고른 시각, 없으면 라운딩 끝(+이동)) (12/03) */
+  golfPost(g) {
+    const p = (g && g.post) || {};
+    const rest = p.where === 'rest' && !!(p.place && p.place.lat);
+    const min = [40, 60, 90, 120].includes(+p.min) ? +p.min : this.GOLF_MEAL_MIN, legMin = rest ? (+p.legMin || 20) : 0;
+    const rEnd = this.hmAdd(g.teeOff, this.GOLF_ROUND_MIN);
+    const start = /^\d\d:\d\d$/.test(p.start || '') ? p.start : this.hmAdd(rEnd, legMin);
+    return { where: p.where === 'rest' ? 'rest' : 'club', rest, place: rest ? p.place : null, min, legMin, start, startSet: /^\d\d:\d\d$/.test(p.start || ''), roundEnd: rEnd };
+  },
+  /** 일정이 끝나는 곳: 골프 '다른 식당에서 라운딩 후 식사'면 그 식당 (집으로 가는 길·다음 일정 출발지) */
+  endPlace(s) {
+    if (s && s.kind === '골프' && s.golf && s.golf.mealAfter && !this.isTrip(s.mode)) { const p = this.golfPost(s.golf); if (p.rest) return p.place; }
+    return s ? s.dest : null;
+  },
   /** 집에서 먼저 가는 곳: 골프 '다른 식당에서 라운딩 전 식사'면 그 식당, 아니면 목적지 */
   goTo(s) {
     if (s && s.kind === '골프' && s.golf && s.golf.mealBefore && !this.isTrip(s.mode)) { const p = this.golfPre(s.golf); if (p.rest) return p.place; }
@@ -68,7 +82,7 @@ const Planner = {
     if (!s) return '';
     if (s.endBy && /^\d\d:\d\d$/.test(s.endBy)) return s.endBy;
     if (this.isTrip(s.mode)) return '';
-    if (this.isGolf(s)) return this.hmAdd(s.golf.teeOff, this.GOLF_ROUND_MIN + (s.golf.mealAfter ? this.GOLF_MEAL_MIN : 0));
+    if (this.isGolf(s)) { if (!s.golf.mealAfter) return this.hmAdd(s.golf.teeOff, this.GOLF_ROUND_MIN); const p = this.golfPost(s.golf); return this.hmAdd(p.start, p.min); }
     if (!s.arriveBy) return '';
     return this.hmAdd(s.arriveBy, this.stayMin(s));
   },
@@ -439,15 +453,27 @@ const Planner = {
       }
       items.push({ at: tee, kind: 'golf', icon: '⛳', title: '티오프', detail: `라운딩 약 ${this.GOLF_ROUND_MIN / 60}시간` });
       const rEnd = this.addMin(tee, this.GOLF_ROUND_MIN);
-      if (g.mealAfter) items.push({ at: rEnd, kind: 'golf', icon: '🍽', title: '라운딩 끝 · 식사', detail: `약 ${this.GOLF_MEAL_MIN}분` });
-      else items.push({ at: rEnd, kind: 'golf', icon: '🏁', title: '라운딩 끝', detail: '' });
+      items.push({ at: rEnd, kind: 'golf', icon: '🏁', title: '라운딩 끝', detail: '' });
+      if (g.mealAfter) {   // 라운딩 후 식사 (12/03): 클럽하우스 또는 다른 식당
+        const p = this.golfPost(g);
+        let st = this.at(s.date, p.start); if (st < tee) st = this.addMin(st, 1440);
+        if (p.rest) {
+          const go = this.addMin(st, -p.legMin);
+          items.push({ at: go < rEnd ? rEnd : go, kind: 'golf', icon: '🚗', title: '식당으로 출발', detail: `${p.place.name}까지 약 ${p.legMin}분` });
+          if (go < rEnd) warnings.push(`라운딩이 ${this.hmAdd(g.teeOff, this.GOLF_ROUND_MIN)}쯤 끝나서 ${p.start} 식사에 맞추기 빠듯해요.`);
+          items.push({ at: st, kind: 'golf', icon: '🍽', title: `${p.place.name}에서 식사`, detail: `약 ${p.min}분` });
+        } else {
+          items.push({ at: st < rEnd ? rEnd : st, kind: 'golf', icon: '🍽', title: '라운딩 후 식사', detail: `클럽하우스 · 약 ${p.min}분` });
+        }
+        if (!(s.endBy && /^\d\d:\d\d$/.test(s.endBy))) items.push({ at: this.addMin(st, p.min), kind: 'golf', icon: '🏁', title: '식사 끝', detail: '' });
+      }
     }
     let homeAt = null, homeDepartAt = null, lastLeaveAt = null;
     if (s.endBy && /^\d\d:\d\d$/.test(s.endBy)) {
       let end = this.at(s.date, s.endBy);
       const start = s.arriveBy ? this.at(s.date, s.arriveBy) : arriveAt;
       if (end <= start) end = this.addMin(end, 24 * 60);
-      items.push({ at: end, kind: 'end', icon: '🏁', title: '일정 끝', detail: (s.dest && s.dest.name) || '' });
+      items.push({ at: end, kind: 'end', icon: '🏁', title: '일정 끝', detail: ((this.endPlace(s) || s.dest) && (this.endPlace(s) || s.dest).name) || '' });
       // 끝나고 집에 가는 길 (s.goHome = { on, mode, route, lastTime })
       const gh = s.goHome;
       if (gh && gh.on) {

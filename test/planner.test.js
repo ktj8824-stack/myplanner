@@ -74,5 +74,17 @@ console.log('✓ 알람', al.map(a => `${a.key} ${hm(a.at)}`).join(', '));
   const late = Planner.compute({ ...gs, arriveBy: '11:30' });
   assert.ok(late.warnings.some(w => w.includes('티오프보다')));
   console.log('✓ 골프 라운딩 전 식사 (클럽하우스·다른 식당)');
+  // 라운딩 후 식사: 클럽하우스면 라운딩 끝(17:20)부터, 다른 식당이면 + 이동, 직접 고른 시각이면 그 시각
+  const ga = { teeOff: '12:20', mealBefore: false, mealAfter: true };
+  assert.strictEqual(Planner.endHM({ ...gs, golf: ga }), '18:20');
+  const gp = { ...ga, post: { where: 'rest', min: 90, legMin: 15, place: { name: '대부도 칼국수', lat: 37.24, lng: 126.58 } } };
+  assert.strictEqual(Planner.golfPost(gp).start, '17:35');
+  assert.strictEqual(Planner.endHM({ ...gs, golf: gp }), '19:05');
+  assert.strictEqual(Planner.endPlace({ ...gs, golf: gp }).name, '대부도 칼국수');
+  assert.strictEqual(Planner.endPlace({ ...gs, golf: ga }).name, '더헤븐CC');
+  const t2 = Planner.compute({ ...gs, golf: { ...gp, post: { ...gp.post, start: '18:30' } } }).items.map(i => `${hm(i.at)} ${i.title}`);
+  assert.ok(t2.includes('17:20 라운딩 끝') && t2.includes('18:15 식당으로 출발') && t2.includes('18:30 대부도 칼국수에서 식사') && t2.includes('20:00 식사 끝'), t2.join(' / '));
+  assert.ok(Planner.compute({ ...gs, golf: { ...gp, post: { ...gp.post, start: '17:00' } } }).warnings.some(w => w.includes('빠듯')));
+  console.log('✓ 골프 라운딩 후 식사 (클럽하우스·다른 식당)');
 }
 console.log('\n모든 계산 확인 완료');
