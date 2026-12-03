@@ -66,7 +66,7 @@ const Timeline = {
 
       <div class="card" style="padding:12px 18px">
         <div class="tl">
-          ${plan.items.map(it => `
+          ${this.viewItems(s, plan).map(it => `
             <div class="tl-item ${it.kind} ${it.at.getTime() < now ? 'past' : ''}">
               <div class="tl-time">${U.hm(it.at)}</div>
               <div class="tl-dot"></div>
@@ -207,6 +207,20 @@ const Timeline = {
       if (Recur.occursOn(b, d)) { App.navigate('timeline', { id: b.id + '@' + d }); return; }
     }
     U.toast(dir > 0 ? '다음 회차가 없어요.' : '이전 회차가 없어요.');
+  },
+
+  /** 화면에 보일 타임라인 줄 (12/03): 자가용은 '출발' 줄에 운전 시간을 붙이고, 같은 시각의 '자가용' 줄과 '주차 후 이동' 줄은 뺌.
+      (주차 10분은 계산에는 그대로 들어가고, 도착 줄에 '주차 포함'으로 표시) */
+  viewItems(s, plan) {
+    if (s.mode !== 'car' || Planner.isTrip(s.mode)) return plan.items;
+    const moves = plan.items.filter(it => it.kind === 'move');
+    const park = plan.items.find(it => it.kind === 'wait' && it.title === Planner.MODES.car.extraLabel);
+    const drive = moves.reduce((a, it) => a + ((it.step && it.step.min) || 0), 0) || (s.route && s.route.travelMin) || 0;
+    return plan.items.filter(it => it.kind !== 'move' && it !== park).map(it => {
+      if (it.kind === 'depart') return { ...it, detail: `자가용${drive ? ` · ${Math.round(drive)}분` : ''}` };
+      if (it.kind === 'arrive' && park) return { ...it, detail: `${it.detail}${it.detail ? ' · ' : ''}주차 ${Planner.MODES.car.extraMin}분 포함` };
+      return it;
+    });
   },
 
   nav(app) {
