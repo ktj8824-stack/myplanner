@@ -665,7 +665,7 @@ body.has-cta #main { padding-bottom: calc(max(16px, env(safe-area-inset-bottom))
 .now-ask .btn { flex: none; }
 
 /* ---------- 하루 동선: 빈 시간 ---------- */
-.dv-free { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px 58px; padding: 12px 14px; border-radius: 14px; background: var(--blue-soft); }
+.dv-free { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px 92px; padding: 12px 14px; border-radius: 14px; background: var(--blue-soft); }
 .dv-free b { display: block; font-size: 15px; color: #1B64DA; }
 .dv-free small { display: block; font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
 .dv-free .btn { flex: none; background: #fff; color: #1B64DA; }
@@ -1135,3 +1135,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .day-strip .ds-stops b { color: var(--blue, #2F6BED); font-weight: 800; }
 .day-strip .ds-stops i { font-style: normal; margin: 0 6px; color: #9AA6BD; }
 .day-strip .chev { flex: none; font-size: 22px; color: var(--navy); font-weight: 700; }
+/* 12/03 타임라인 세로선이 길안내 버튼·안내 상자 옆에서 끊기지 않고 끝까지 이어지게 (상자는 모두 왼쪽 92px, 선은 71px) */
+.tl > .dv-nav, .tl > .dv-gap, .tl > .dv-chain, .tl > .dv-free { position: relative; overflow: visible; }
+.tl > .dv-nav::before, .tl > .dv-gap::before, .tl > .dv-chain::before, .tl > .dv-free::before { content: ''; position: absolute; left: -21px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
+.tl > :last-child::before { display: none; }
