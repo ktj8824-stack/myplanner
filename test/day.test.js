@@ -44,6 +44,12 @@ assert.strictEqual(l[1].conflict, false);
 assert.strictEqual(l[1].gapMin, 5);            // 11:00 끝부터 11:05 출발
 l = DayPlan.build([E({ ...a3, stayMin: 90 }), E(c)]);   // 머무는 시간을 1시간 30분으로 고르면 11:30 끝 → 겹침
 assert.strictEqual(l[1].conflict, true);
+// 12-04 점검 M23: 머무는 시간을 안 고르면(기본 1시간) 짧게 들르는 일정으로 보고 겹침이라 하지 않음 (10:00 시작 → 10:30 출발)
+const c2 = mk({ title: '점심', arriveBy: '11:00', dest: office, route: { travelMin: 20, steps: [] } });
+l = DayPlan.build([E(a3), E(c2)]);
+assert.strictEqual(l[1].conflict, false);
+l = DayPlan.build([E({ ...a3, stayMin: 60 }), E(c2)]);   // 직접 1시간을 고르면 겹침
+assert.strictEqual(l[1].conflict, true);
 console.log('✓ 겹침 감지 · 끝나는 시간 대신 머무는 시간');
 
 // 4) 끝나는 시간이 일정 타임라인에 들어감, 자정 넘김
