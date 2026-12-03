@@ -97,7 +97,7 @@ const DayPlan = {
    */
   homeDetour(x, home) {
     const { s, plan, prev } = x;
-    if (!prev || !s.homeFirst || !home) return null;
+    if (!prev || !s.homeFirst || !s.origin) return null;   // 12/03: 집뿐 아니라 고른 곳(s.origin)에 들렀다 감
     const from = this.placeOf(prev);
     if (!from) return null;
     const pEnd = this.endOf(prev);
@@ -342,8 +342,8 @@ const DayView = {
       const home = State.settings.home, baseId = s.baseId || s.id;
       const detour = x.prev ? DayPlan.homeDetour(x, home) : null;
       if (detour) h += this.detourRows(x, i, detour, next, past);
-      else if (x.prev && home && !trip && !s._shared && !s.startNow && x.prevPlace && !DayPlan.within(x.prevPlace, home) && x.start.getTime() > now)
-        h += `<button class="dv-home-btn" onclick="event.stopPropagation();DayView.homeFirst('${U.esc(baseId)}', true)">${U.icon('home')} 집에 들렀다 가요</button>`;
+      else if (x.prev && !trip && !s._shared && !s.startNow && x.prevPlace && x.start.getTime() > now)
+        h += `<button class="dv-home-btn" onclick="event.stopPropagation();DayView.pickStop('${U.esc(baseId)}')">${U.icon('home')} 들렀다 가요 (집·회사·다른 곳)</button>`;
       if (!plan.chained && !detour) h += `<div class="tl-item wake ${past(plan.wakeAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(plan.wakeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${Planner.isDayPrep(plan) ? '준비 시작' : '기상 · 준비'}</b><small>준비 ${s.prepMin}분${i ? ' · 집에 들렀다 가는 일정' : ''}</small></div></div>`;
       const depAt = detour && !detour.pending && detour.slack < 0 ? detour.homeAt : plan.departAt;   // 집에 늦게 도착하면 실제로 나가는 시각
       h += `<div class="tl-item depart ${past(depAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(depAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc((s.origin && s.origin.name) || '집')}에서 출발</b><small>${U.modeIcon(trip ? s.trip.accessMode : s.mode)} ${Planner.MODES[trip ? s.trip.accessMode : s.mode].label}${(plan.route || (trip ? s.accessRoute : s.route)) ? ' · ' + U.durLabel((plan.route || (trip ? s.accessRoute : s.route)).travelMin) : ''}${depAt !== plan.departAt ? ` · 원래 ${U.hm(plan.departAt)} 출발` : ''}</small></div></div>`;
@@ -401,40 +401,67 @@ const DayView = {
   /** 집에 들렀다 가는 일정: 앞 일정 → 집 줄 + 집으로 길안내 + 늦는지 안내 */
   detourRows(x, i, d, next, past) {
     const s = x.s, baseId = s.baseId || s.id, m = this.modeOf(s), def = Planner.MODES[m] || {};
-    let h = `<div class="tl-item home-depart ${past(d.leaveAt)}"><div class="tl-time">${U.hm(d.leaveAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(d.from.name || '앞 일정')}에서 집으로 출발</b><small>${d.pending ? '집으로 가는 길을 찾는 중…' : `${U.modeIcon(m)} ${def.label || ''} · ${U.durLabel(d.legMin)}`}${d.assumed ? ' · 앞 일정 1시간 기준' : ''}</small></div></div>`;
+    const stopName = (s.origin && s.origin.name) || '집';
+    let h = `<div class="tl-item home-depart ${past(d.leaveAt)}"><div class="tl-time">${U.hm(d.leaveAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(d.from.name || '앞 일정')}에서 ${U.esc(stopName)}${this.ro(stopName)} 출발</b><small>${d.pending ? '가는 길을 찾는 중…' : `${U.modeIcon(m)} ${def.label || ''} · ${U.durLabel(d.legMin)}`}${d.assumed ? ' · 앞 일정 1시간 기준' : ''}</small></div></div>`;
     if (d.leaveAt.getTime() > Date.now() - 3 * 3600000) {
       const n = this.navLabel(x);
-      h += `<button class="dv-nav${x === next ? ' on' : ''}" onclick="event.stopPropagation();DayView.navHome(${i})">${n.icon} ${n.app === 'kakaot' ? '카카오T 부르기' : (n.app === 'kakaomap' && m !== 'car' ? '집으로 길안내' : Routes.navName(n.app) + ' 길안내 (집으로)')} ›</button>`;
+      h += `<button class="dv-nav${x === next ? ' on' : ''}" onclick="event.stopPropagation();DayView.navHome(${i})">${n.icon} ${n.app === 'kakaot' ? '카카오T 부르기' : (n.app === 'kakaomap' && m !== 'car' ? '길안내 시작' : Routes.navName(n.app) + ' 길안내')} ›</button>`;
     }
     if (!d.pending) {
-      h += `<div class="tl-item home ${past(d.homeAt)}"><div class="tl-time">${U.hm(d.homeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>집 도착</b><small>${d.slack >= 0 ? `집에서 ${U.durLabel(d.slack)} 있다가 출발` : '도착하자마자 다시 출발해야 해요'}</small></div></div>`;
+      h += `<div class="tl-item home ${past(d.homeAt)}"><div class="tl-time">${U.hm(d.homeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc(stopName)} 도착</b><small>${d.slack >= 0 ? `${U.durLabel(d.slack)} 있다가 출발` : '도착하자마자 다시 출발해야 해요'}</small></div></div>`;
       // 12/03 사용자 요청: '○○에 N분 늦어요 (HH:MM 도착)'만 짧게, 'N분 늦어요'만 빨간색, 글씨 크기는 '도착하자마자…'와 같게. 끝나는 시간 넣기 링크는 뺌
       const late = d.lateMin, arrive = d.arriveAt;
       if (late > 0) h += `<div class="dv-note">${U.esc(s.title)}에 <span class="late">${U.durLabel(late)} 늦어요</span> (${U.hm(arrive)} 도착)</div>`;
       else if (d.slack < 0) h += `<div class="dv-note">${U.esc(s.title)}에 여유 없이 ${U.hm(arrive)} 도착</div>`;
       else h += `<div class="dv-note">${U.esc(s.title)}에 늦지 않아요 (${U.hm(x.plan.arriveAt)} 도착)</div>`;
     }
-    h += `<button class="dv-home-btn undo" onclick="event.stopPropagation();DayView.homeFirst('${U.esc(baseId)}', false)">↩ 집에 안 들르고 바로 가요</button>`;
+    h += `<button class="dv-home-btn undo" onclick="event.stopPropagation();DayView.homeFirst('${U.esc(baseId)}', false)">↩ 안 들르고 바로 가요</button>`;
     return h;
   },
 
-  /** 앞 일정 장소 → 집 길안내 */
+  /** 받침에 맞춰 '로'/'으로' (집으로, 회사로, 스타벅스로) */
+  ro(w) {
+    const c = String(w || '').trim().slice(-1).charCodeAt(0);
+    if (!(c >= 0xAC00 && c <= 0xD7A3)) return '(으)로';
+    const jong = (c - 0xAC00) % 28;
+    return jong === 0 || jong === 8 ? '로' : '으로';
+  },
+
+  /** 앞 일정 장소 → 들르는 곳 길안내 */
   navHome(i) {
-    const x = this._list && this._list[i], home = State.settings.home;
+    const x = this._list && this._list[i], home = x && x.s.origin;   // 들르는 곳 (집·회사·고른 곳)
     if (!x || !home) return;
     const n = this.navLabel(x);
     if (n.app === 'kakaot') return Routes.openNav('kakaot');
     Routes.openNav(n.app, this.modeOf(x.s), null, home);
   },
 
-  /** '집에 들렀다 가요' 켜기/끄기 → 경로를 다시 찾아 하루 동선이 바로 바뀜 */
-  async homeFirst(id, on) {
-    const b = State.get(id), ymd = this.date, home = State.settings.home;
+  /** 들를 곳 고르기: 집 · 회사 · 지정한 곳 · 다른 곳 찾기 */
+  pickStop(id) {
+    const st = State.settings, places = st.places || {};
+    const opts = [];
+    if (st.home) opts.push(['home', '🏠', '집', st.home]);
+    Object.keys(places).forEach(k => opts.push(['p:' + k, k === '회사' ? '🏢' : '⭐', k, places[k]]));
+    this._stopOpts = opts;
+    Sheet.open(`<div class="sheet-head"><b>어디에 들렀다 가세요?</b><button class="x" aria-label="닫기" onclick="Sheet.close()">✕</button></div>
+      ${opts.map(([k, ic, n, p], j) => `<button class="input place-btn" style="margin-bottom:8px" onclick="Sheet.close();DayView.homeFirst('${U.esc(id)}', true, ${j})">${ic} <b>${U.esc(n)}</b> <small class="muted">${U.esc(p.name && p.name !== n ? p.name : (p.address || ''))}</small></button>`).join('')}
+      <button class="btn big" style="width:100%" onclick="Sheet.close();DayView.stopSearch('${U.esc(id)}')">🔍 다른 곳 찾기</button>
+      <p class="muted small" style="margin-top:8px">들렀다 가도 다음 일정에 늦지 않는지 바로 알려 드려요</p>`);
+  },
+  stopSearch(id) {
+    PlacePicker.open('들를 곳', p => { this._stopOpts = [['x', '📍', p.name, p]]; this.homeFirst(id, true, 0); });
+  },
+
+  /** '들렀다 가요' 켜기/끄기 → 경로를 다시 찾아 하루 동선이 바로 바뀜. j: pickStop 목록 번호 (없으면 집) */
+  async homeFirst(id, on, j) {
+    const b = State.get(id), ymd = this.date;
     if (!b) return;
-    if (on && !home) return U.toast('마이에서 집 주소를 먼저 등록해 주세요');
+    const pick = on && j != null && this._stopOpts ? this._stopOpts[j] : null;
+    const home = pick ? { ...pick[3], name: pick[0] === 'home' || pick[0] === 'x' ? pick[3].name : pick[2] } : State.settings.home;
+    if (on && !home) return U.toast('들를 곳을 골라 주세요');
     const rep = Recur.isRepeating(b), occ = rep ? Recur.instance(b, ymd) : b;
     if (on) {
-      U.toast('집을 거쳐 가는 길을 찾는 중…');
+      U.toast(`${home.name || '그곳'}을 거쳐 가는 길을 찾는 중…`);
       const x = DayPlan.build(this.entries(ymd)).find(e => (e.s.baseId || e.s.id) === id);
       const from = x && x.prev ? DayPlan.placeOf(x.prev) : null;
       let rp = null, hl = null;
@@ -455,7 +482,7 @@ const DayView = {
     State.upsert(b);
     if (!on) { this._swept = null; await DayPlan.autoChainDay(ymd).catch(() => {}); }
     try { await Alarm.rescheduleAll(); } catch (e) {}
-    U.toast(on ? '집에 들렀다 가는 길로 바꿨어요' : '앞 일정에서 바로 가는 길로 바꿨어요');
+    U.toast(on ? `${home.name || '그곳'}에 들렀다 가는 길로 바꿨어요` : '앞 일정에서 바로 가는 길로 바꿨어요');
     this.render();
   },
 
