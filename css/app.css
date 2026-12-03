@@ -1166,3 +1166,19 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .tl-item.golf .tl-dot { background: #2E9E5B; }
 .golf-box .golf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .golf-box .input { background: #fff; }
+
+/* 골프 · 라운딩 전 식사 (12/03) */
+.pre-meal { margin-top: 10px; padding: 12px; border-radius: 14px; background: #fff; border: 1.5px solid #d1e7d3; }
+.pre-meal .pm-t { font-size: 14.5px; }
+.pre-meal .seg.one-row button { background: var(--bg-2, #f2f4f7); }
+.pre-meal .seg.one-row button.on { background: var(--navy); color: #fff; }
+.pre-meal .input { background: var(--bg-2, #f2f4f7); }
+.pre-meal .pm-place { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; margin-top: 8px; font-size: 15px; }
+.pre-meal .pm-place small { margin-left: auto; color: #16a34a; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.pre-meal .pm-row { display: grid; grid-template-columns: 1fr; gap: 0; }
+.pre-meal .pm-min { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pre-meal .pm-min button { padding: 0; min-height: 46px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 12px; background: var(--bg-2, #f2f4f7); font-weight: 700; }
+.pre-meal .pm-min button.on { background: var(--navy); color: #fff; }
+.pre-meal .pm-flow { margin-top: 10px; background: #ecfdf3; border-radius: 10px; padding: 9px 10px; font-size: 13px; color: #14532d; line-height: 1.6; }
+.pre-meal .pm-flow.warn { background: #fef2f2; color: #991b1b; }
+.pp-near { color: #16a34a; font-weight: 700; font-size: 12px; }

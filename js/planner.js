@@ -46,7 +46,23 @@ const Planner = {
   },
   isGolf(s) { return !!(s && s.kind === '골프' && s.golf && /^\d\d:\d\d$/.test(s.golf.teeOff || '')); },
   /** 골프 약속(도착) 시각: 티오프 1시간 전, 라운딩 전 식사면 1시간 더 일찍 */
-  golfMeet(g) { return this.hmAdd(g.teeOff, -(this.GOLF_EARLY_MIN + (g.mealBefore ? this.GOLF_MEAL_MIN : 0))); },
+  golfMeet(g) {
+    if (!g.mealBefore) return this.hmAdd(g.teeOff, -this.GOLF_EARLY_MIN);
+    const p = this.golfPre(g);
+    // 라운딩 전 식사: 클럽하우스면 티오프 1시간 전 + 식사 시간, 다른 식당이면 식당 → 골프장 이동도 더함 (12/03)
+    return this.hmAdd(g.teeOff, -(this.GOLF_EARLY_MIN + p.min + (p.rest ? p.legMin : 0)));
+  },
+  /** 라운딩 전 식사 정보: 어디서(클럽하우스/다른 식당) · 식사 시간 · 식당 → 골프장 이동(분) */
+  golfPre(g) {
+    const p = (g && g.pre) || {};
+    const rest = p.where === 'rest' && !!(p.place && p.place.lat);
+    return { where: p.where === 'rest' ? 'rest' : 'club', rest, place: rest ? p.place : null, min: [40, 60, 90].includes(+p.min) ? +p.min : this.GOLF_MEAL_MIN, legMin: rest ? (+p.legMin || 20) : 0 };
+  },
+  /** 집에서 먼저 가는 곳: 골프 '다른 식당에서 라운딩 전 식사'면 그 식당, 아니면 목적지 */
+  goTo(s) {
+    if (s && s.kind === '골프' && s.golf && s.golf.mealBefore && !this.isTrip(s.mode)) { const p = this.golfPre(s.golf); if (p.rest) return p.place; }
+    return s ? s.dest : null;
+  },
   /** 일정이 끝나는 'HH:MM' (끝나는 시간을 직접 넣었으면 그것, 골프는 티오프 + 5시간 (+ 식사), 아니면 약속 + 머무는 시간). 모르면 '' */
   endHM(s) {
     if (!s) return '';
@@ -388,7 +404,7 @@ const Planner = {
       }
       if (buffer) {
         const early = Math.round((due - arriveAt) / 60000);
-        items.push({ at: arriveAt, kind: 'arrive', icon: '📍', title: `${(s.dest && s.dest.name) || '목적지'} 도착`, detail: early >= buffer ? `약속 ${buffer}분 전 도착` : early > 0 ? `약속 ${early}분 전 도착` : early < 0 ? `약속보다 ${-early}분 늦게 도착` : '약속 시간에 맞춰 도착' });
+        items.push({ at: arriveAt, kind: 'arrive', icon: '📍', title: `${((this.goTo(s) || s.dest) && (this.goTo(s) || s.dest).name) || '목적지'} 도착`, detail: early >= buffer ? `약속 ${buffer}분 전 도착` : early > 0 ? `약속 ${early}분 전 도착` : early < 0 ? `약속보다 ${-early}분 늦게 도착` : '약속 시간에 맞춰 도착' });
       }
     }
 
@@ -407,7 +423,20 @@ const Planner = {
     if (this.isGolf(s)) {   // 골프: 티오프 · 라운딩 끝 줄 (12/03)
       const g = s.golf, ev = this.at(s.date, s.arriveBy || g.teeOff);
       let tee = this.at(s.date, g.teeOff); if (tee < ev) tee = this.addMin(tee, 1440);
-      if (g.mealBefore) items.push({ at: ev, kind: 'golf', icon: '🍽', title: '라운딩 전 식사', detail: '' });
+      if (g.mealBefore) {
+        const p = this.golfPre(g);
+        if (p.rest) {   // 다른 식당에서 먹고 골프장으로 (12/03)
+          const mealEnd = this.addMin(ev, p.min), atCourse = this.addMin(mealEnd, p.legMin);
+          items.push({ at: ev, kind: 'golf', icon: '🍽', title: `${p.place.name}에서 식사`, detail: `약 ${p.min}분` });
+          items.push({ at: mealEnd, kind: 'golf', icon: '🚗', title: '골프장으로 출발', detail: `약 ${p.legMin}분` });
+          items.push({ at: atCourse, kind: 'golf', icon: '📍', title: `${(s.dest && s.dest.name) || '골프장'} 도착`, detail: '' });
+          if (atCourse > tee) warnings.push(`식사를 마치고 가면 티오프보다 ${Math.round((atCourse - tee) / 60000)}분 늦어요. 식사 시작을 앞당겨 주세요.`);
+        } else {
+          items.push({ at: ev, kind: 'golf', icon: '🍽', title: '라운딩 전 식사', detail: `클럽하우스 · 약 ${p.min}분` });
+          const mealEnd = this.addMin(ev, p.min);
+          if (mealEnd > tee) warnings.push(`식사 시간이 티오프와 겹쳐요. 식사 시작을 앞당겨 주세요.`);
+        }
+      }
       items.push({ at: tee, kind: 'golf', icon: '⛳', title: '티오프', detail: `라운딩 약 ${this.GOLF_ROUND_MIN / 60}시간` });
       const rEnd = this.addMin(tee, this.GOLF_ROUND_MIN);
       if (g.mealAfter) items.push({ at: rEnd, kind: 'golf', icon: '🍽', title: '라운딩 끝 · 식사', detail: `약 ${this.GOLF_MEAL_MIN}분` });

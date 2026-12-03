@@ -85,7 +85,7 @@ const Register = {
         ${isTrip ? `<div class="grid2 mt">
           <div><label class="lbl">${Recur.isRepeating(d) ? '시작 날짜' : '날짜'}</label>${this.whenBtn(true)}</div>
           <div><label class="lbl">목적지 도착 희망 (선택)</label><input type="time" class="input" value="${d.arriveBy || ''}" onchange="Register.set('arriveBy',this.value)"></div>
-        </div>` : `<label class="lbl">${Recur.isRepeating(d) ? '약속 시간 (첫날)' : '약속 시간'}${Planner.isGolf(d) ? ' <small class="muted">· 골프장 도착</small>' : ''}</label>${this.whenBtn(false)}
+        </div>` : `<label class="lbl">${Recur.isRepeating(d) ? '약속 시간 (첫날)' : '약속 시간'}${Planner.isGolf(d) ? ` <small class="muted">· ${d.golf.mealBefore ? (Planner.golfPre(d.golf).rest ? '식당 도착 (식사 시작)' : '클럽하우스 도착 (식사 시작)') : '골프장 도착'}</small>` : ''}</label>${this.whenBtn(false)}
         ${d.endBy ? `<div class="end-old">끝나는 시간 ${U.esc(d.endBy)} <button class="link" onclick="Register.setEnd('')">지우기</button></div>` : (Planner.isGolf(d) ? this.golfForm() : this.stayRow())}`}
         <label class="lbl">출발할 곳${d.chained ? ' · 앞 일정에서 바로 출발' : ''}</label>
         ${this.originRow(isTrip)}
@@ -314,11 +314,65 @@ const Register = {
         <button class="${g.mealBefore ? 'on' : ''}" onclick="Register.setGolf('mealBefore', ${!g.mealBefore})">라운딩 전 식사</button>
         <button class="${g.mealAfter ? 'on' : ''}" onclick="Register.setGolf('mealAfter', ${!g.mealAfter})">라운딩 후 식사</button>
       </div>
-      <p class="muted small" style="margin:6px 2px 0">라운딩 ${Planner.GOLF_ROUND_MIN / 60}시간 기준 · ${g.meetSet ? '약속 시간은 직접 고른 시각' : `약속 시간은 티오프 ${g.mealBefore ? '2시간' : '1시간'} 전으로 자동`}</p>
+      ${g.mealBefore ? this.preMealForm() : ''}
+      <p class="muted small" style="margin:6px 2px 0">라운딩 ${Planner.GOLF_ROUND_MIN / 60}시간 기준 · ${g.mealBefore ? '약속 시간은 식사 시작 시각 · 바꾸면 위 약속 시간도 같이 바뀌어요' : g.meetSet ? '약속 시간은 직접 고른 시각' : '약속 시간은 티오프 1시간 전으로 자동'}</p>
     </div>`;
+  },
+  /** 라운딩 전 식사: 어디서(클럽하우스/다른 식당) · 식사 시작 · 식사 시간 (12/03) */
+  preMealForm() {
+    const d = this.d, g = d.golf, raw = g.pre || {}, p = Planner.golfPre(g);
+    const start = d.arriveBy || Planner.golfMeet(g), mealEnd = Planner.hmAdd(start, p.min);
+    const flow = p.rest
+      ? `<b>${start}</b> 식당 도착·식사 → <b>${mealEnd}</b> 식당 출발 → <b>${Planner.hmAdd(mealEnd, p.legMin)}</b> 골프장 도착 (${p.legMin}분) → <b>${g.teeOff}</b> 티오프`
+      : `<b>${start}</b> 클럽하우스 도착·식사 → <b>${mealEnd}</b> 식사 끝 → <b>${g.teeOff}</b> 티오프`;
+    const late = (p.rest ? Planner.hmAdd(mealEnd, p.legMin) : mealEnd) > g.teeOff && start < g.teeOff;
+    return `<div class="pre-meal">
+      <b class="pm-t">라운딩 전 식사</b>
+      <label class="lbl">어디서 먹어요?</label>
+      <div class="seg one-row"><button class="${raw.where !== 'rest' ? 'on' : ''}" onclick="Register.setPre('where','club')">골프장 클럽하우스</button><button class="${raw.where === 'rest' ? 'on' : ''}" onclick="Register.setPre('where','rest')">다른 식당</button></div>
+      ${raw.where === 'rest' ? `<button class="input pm-place" onclick="Register.pickPreMeal()">${raw.place ? `📍 <b>${U.esc(raw.place.name)}</b>${raw.legMin ? `<small>골프장까지 ${raw.legMin}분</small>` : ''}` : '<span class="muted">📍 식당 고르기 (골프장 근처 먼저)</span>'}</button>` : ''}
+      <div class="pm-row">
+        <div><label class="lbl">식사 시작</label><input type="time" class="input" value="${U.esc(start)}" onchange="Register.setPre('start', this.value)"></div>
+        <div><label class="lbl">식사 시간</label><div class="seg pm-min">${[40, 60, 90].map(m => `<button class="${p.min === m ? 'on' : ''}" onclick="Register.setPre('min', ${m})">${m}분</button>`).join('')}</div></div>
+      </div>
+      <div class="pm-flow${late ? ' warn' : ''}">${flow}${late ? '<br>⚠️ 티오프에 늦어요. 식사 시작을 앞당겨 주세요.' : ''}</div>
+    </div>`;
+  },
+  setPre(k, v) {
+    const d = this.d, g = d.golf = { ...(d.golf || {}) };
+    const pre = g.pre = { ...(g.pre || {}), [k]: v };
+    if (k === 'start') {
+      if (!/^\d\d:\d\d$/.test(v || '')) return this.draw();
+      g.meetSet = true;
+      return this.set('arriveBy', v);
+    }
+    if (k === 'where' && v === 'rest' && !pre.place) { this.draw(); return this.pickPreMeal(); }
+    if (k === 'where') { d.route = null; this.opts = []; }
+    if (!g.meetSet) { const meet = Planner.golfMeet(g); if (meet !== d.arriveBy) { this.set('arriveBy', meet); return k === 'where' ? this.fetchRoutes() : undefined; } }
+    this.draw();
+    if (k === 'where') this.fetchRoutes();
+  },
+  pickPreMeal() {
+    const d = this.d, c = d.dest;
+    PlacePicker.open('라운딩 전 식당', async p => {
+      const g = d.golf = { ...(d.golf || {}) };
+      g.pre = { ...(g.pre || {}), where: 'rest', place: { name: p.name, address: p.address || '', lat: p.lat, lng: p.lng } };
+      // 식당 → 골프장 (자가용): 경로를 찾고, 안 되면 거리로 어림
+      let leg = 0;
+      if (c && c.lat) {
+        try { const r = await Routes.options(p, c, 'car', null); leg = r && r[0] && r[0].travelMin ? Math.round(r[0].travelMin) : 0; } catch (e) {}
+        if (!leg) leg = Math.max(5, Math.round(DayPlan.distM(p, c) / 1000 * 1.3 / 40 * 60) + 3);
+      }
+      g.pre.legMin = leg || 20;
+      d.route = null; this.opts = [];
+      if (!g.meetSet) d.arriveBy = Planner.golfMeet(g);
+      this.draw(); this.fetchRoutes();
+    }, { allowHome: false, near: c && c.lat ? { lat: c.lat, lng: c.lng, address: c.address || '', label: '골프장' } : null });
   },
   setGolf(k, v) {
     const d = this.d, g = d.golf = { ...(d.golf || {}), [k]: v };
+    // 라운딩 전 식사를 켜거나 끄면 약속 시간을 식사 시작(또는 티오프 1시간 전)으로 다시 맞춤 — 직접 골라 둔 시각이 식사와 안 맞을 수 있어서
+    if (k === 'mealBefore') { g.meetSet = false; if (g.pre && g.pre.where === 'rest') { d.route = null; this.opts = []; const meet = Planner.golfMeet(g); d.arriveBy = meet; this.draw(); return this.fetchRoutes(); } }
     if (k === 'teeOff' && !/^\d\d:\d\d$/.test(v || '')) { g.teeOff = Planner.hmAdd(d.arriveBy || '09:00', 60); return this.draw(); }
     if (!g.meetSet) { const meet = Planner.golfMeet(g); if (meet !== d.arriveBy) return this.set('arriveBy', meet); }
     this.draw();
@@ -579,7 +633,7 @@ const Register = {
 
   routeBox() {
     const d = this.d, isTrip = Planner.isTrip(d.mode);
-    const from = d.origin, to = isTrip ? d.trip.departStation : d.dest;
+    const from = d.origin, to = isTrip ? d.trip.departStation : Planner.goTo(d);
     if (!from || !to) return `<p class="muted small" style="margin:12px 2px 0">출발지와 ${isTrip ? '출발 역·공항을' : '목적지를'} 고르면 경로와 시각을 계산해 드려요.</p>`;
     if (this.loading) return '<div class="muted pad">🔎 경로를 찾는 중…</div>';
     const list = isTrip ? this.accessOpts : this.opts;
@@ -827,7 +881,7 @@ const Register = {
     if (!keep && d.mode === 'walk' && d.walkAuto && !d.modeSet) { d.mode = 'transit'; delete d.walkAuto; }
     const isTrip = Planner.isTrip(d.mode);
     const mode0 = d.mode, access0 = d.trip && d.trip.accessMode;
-    const from = d.origin, to = isTrip ? d.trip.departStation : d.dest;
+    const from = d.origin, to = isTrip ? d.trip.departStation : Planner.goTo(d);
     if (!from || !to) return this.refreshParts();
     const same = (a, b) => a && b && JSON.stringify((a.steps || []).map(s => s.label)) === JSON.stringify((b.steps || []).map(s => s.label));
     const withChosen = (list, chosen) => (chosen && !list.some(r => same(r, chosen)) ? [chosen, ...list] : list);

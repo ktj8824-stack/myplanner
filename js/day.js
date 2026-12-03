@@ -227,7 +227,7 @@ const DayPlan = {
     const home = st.home ? { ...st.home } : null;
     let rp = null;
     if (home && d.dest && !Planner.isTrip(d.mode)) {
-      try { rp = await Routes.routeFor(d, home, d.dest, d.arriveBy ? Planner.at(d.date, d.arriveBy) : null); } catch (e) {}
+      try { rp = await Routes.routeFor(d, home, Planner.goTo(d), d.arriveBy ? Planner.at(d.date, d.arriveBy) : null); } catch (e) {}
     }
     // 가까우면 도보로 (집 → 유치원 300m에 '정류장·역 대기'가 붙지 않게), 자동 도보였는데 멀어지면 버스·지하철로
     const mp = home && rp && rp.mode !== d.mode ? { mode: rp.mode, walkAuto: rp.walkAuto } : {};
@@ -275,7 +275,7 @@ const DayPlan = {
         if (s.chained && s.chained.from === prevId && this.near(s.origin, place) && s.route) continue;   // 이미 맞음
         const origin = { name: place.name, address: place.address || '', lat: place.lat, lng: place.lng };
         let rp = null;
-        try { rp = await Routes.routeFor(s, origin, s.dest, Planner.at(ymd, s.arriveBy)); } catch (e) {}
+        try { rp = await Routes.routeFor(s, origin, Planner.goTo(s), Planner.at(ymd, s.arriveBy)); } catch (e) {}
         if (!rp || !rp.route) continue;
         const base = State.get(s.baseId || s.id);
         if (!base) continue;
@@ -319,7 +319,7 @@ const DayPlan = {
     if (!fromHome && !n.o.chained) return null;
     const origin = { name: xPlace.name, address: xPlace.address || '', lat: xPlace.lat, lng: xPlace.lng };
     let rp = null;
-    try { rp = await Routes.routeFor(n.o, origin, n.o.dest, n.o.arriveBy ? Planner.at(x.date, n.o.arriveBy) : null); } catch (e) {}
+    try { rp = await Routes.routeFor(n.o, origin, Planner.goTo(n.o), n.o.arriveBy ? Planner.at(x.date, n.o.arriveBy) : null); } catch (e) {}
     const base = State.get(n.o.baseId || n.o.id);
     if (!base) return null;
     const patch = { origin, route: rp ? rp.route : null, chained: { from: xId }, prepMin: 0, ...(rp && rp.mode !== n.o.mode ? { mode: rp.mode, walkAuto: rp.walkAuto } : {}) };
@@ -502,7 +502,7 @@ const DayView = {
       const x = DayPlan.build(this.entries(ymd)).find(e => (e.s.baseId || e.s.id) === id);
       const from = x && x.prev ? DayPlan.placeOf(x.prev) : null;
       let rp = null, hl = null;
-      try { rp = await Routes.routeFor(occ, home, occ.dest, Planner.at(ymd, occ.arriveBy)); } catch (e) {}
+      try { rp = await Routes.routeFor(occ, home, Planner.goTo(occ), Planner.at(ymd, occ.arriveBy)); } catch (e) {}
       if (!rp || !rp.route) return U.toast('길을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요');
       if (from) {
         const leave = DayPlan.endOf(x.prev) || Planner.addMin(DayPlan.startOf(x.prev), DayPlan.ASSUME_STAY_MIN);
@@ -567,7 +567,7 @@ const DayView = {
     U.toast('이 날만 앞 일정 장소에서 출발하도록 경로를 찾는 중…');
     const origin = { name: place.name, address: place.address || '', lat: place.lat, lng: place.lng };
     let rp = null;
-    try { rp = await Routes.routeFor(occ, origin, occ.dest, occ.arriveBy ? Planner.at(ymd, occ.arriveBy) : null); } catch (e) {}
+    try { rp = await Routes.routeFor(occ, origin, Planner.goTo(occ), occ.arriveBy ? Planner.at(ymd, occ.arriveBy) : null); } catch (e) {}
     const route = rp && rp.route;
     if (!route) return U.toast('경로를 찾지 못했어요. 잠시 후 다시 해 주세요');
     const ov = { ...((b.overrides || {})[ymd] || {}), origin, route, chained: { from: prevId }, prepMin: 0, ...(rp.mode !== occ.mode ? { mode: rp.mode, walkAuto: rp.walkAuto } : {}) };

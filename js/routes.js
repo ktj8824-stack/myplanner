@@ -385,7 +385,7 @@ const Routes = {
           mine = true;
         } else if (!isTrip && s.route && (s.route.source === 'estimate' || (s.route.source === 'near' && !s.route.tried)) && s.dest) {
           const due = s.arriveBy ? Planner.at(s.date, s.arriveBy) : null;
-          const p = await this.routeFor(s, s.origin, s.dest, due), r = p.route;
+          const p = await this.routeFor(s, s.origin, Planner.goTo(s), due), r = p.route;
           // 걷기 경로 또는 '찾아봤음' 표시된 가까운 거리. 가까워서 도보로 바뀌면 어림값이어도 수단은 바꿈
           if (r && (r.source !== 'estimate' || p.mode !== s.mode)) { s.route = r; s.mode = p.mode; if (p.walkAuto) s.walkAuto = true; else delete s.walkAuto; mine = true; }
         }

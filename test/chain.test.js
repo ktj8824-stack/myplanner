@@ -129,5 +129,12 @@ const mk = (id, title, arriveBy, endBy, dest, extra = {}) => ({ id, title, date:
   assert.strictEqual(orphaned.find(x => x.id === 'b').chained.from, 'a');   // 되돌리기용 원래 값
   assert.strictEqual((await DayPlan.fixOrphans()).length, 0);             // 두 번 해도 그대로
   console.log('✓ 앞 일정을 지우면 다음 일정은 집에서 출발로');
+  { // 골프 라운딩 전 식사 정보는 저장(동기화)해도 그대로 (12/03)
+    const g = mk('g', '골프', '10:00', '', P.cafe, { kind: '골프', golf: { teeOff: '12:20', mealBefore: true, mealAfter: false, meetSet: false, pre: { where: 'rest', min: 90, legMin: 12, place: { name: '진미해장국', address: 'x', lat: 37.3, lng: 126.6 } } } });
+    const c = U.cleanSchedule(g);
+    assert.strictEqual(c.golf.pre.where, 'rest'); assert.strictEqual(c.golf.pre.min, 90); assert.strictEqual(c.golf.pre.legMin, 12); assert.strictEqual(c.golf.pre.place.name, '진미해장국');
+    assert.ok(!U.cleanSchedule(mk('h', '골프', '10:00', '', P.cafe, { kind: '골프', golf: { teeOff: '12:20', mealBefore: false } })).golf.pre);
+    console.log('✓ 골프 라운딩 전 식사 저장');
+  }
   console.log('약속 자동 연결 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });

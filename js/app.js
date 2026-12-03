@@ -212,6 +212,7 @@ const PlacePicker = {
   open(title, cb, opts = {}) {
     this.cb = cb;
     this.results = [];
+    this.near = opts.near && opts.near.lat ? opts.near : null;   // 예: 골프장 근처 식당 먼저 (12/03)
     const home = State.settings.home;
     Sheet.open(`
       <div class="sheet-head"><b>${U.esc(title)}</b><button class="x" aria-label="닫기" onclick="Sheet.close()">✕</button></div>
@@ -276,7 +277,16 @@ const PlacePicker = {
     const box = document.getElementById('ppResults');
     box.innerHTML = '<div class="muted pad">찾는 중…</div>';
     const seq = (this._seq = (this._seq || 0) + 1);
-    const results = await Routes.searchPlace(q);
+    let results;
+    if (this.near) {
+      // 같은 이름 가게가 전국에 많아도 근처 지점이 나오게: 동네 이름을 붙여 한 번 더 찾고, 가까운 순서로 (30km 안)
+      const n = this.near, town = String(n.address || '').split(/\s+/).find((w, i) => i > 0 && /[시군]$/.test(w)) || '';
+      const [a, b] = await Promise.all([Routes.searchPlace(q), town && !q.includes(town.replace(/[시군]$/, '')) ? Routes.searchPlace(`${q} ${town.replace(/[시군]$/, '')}`).catch(() => []) : Promise.resolve([])]);
+      const seen = new Set(), all = [];
+      [...(b || []), ...(a || [])].forEach(p => { const k = p.name + '|' + Number(p.lat).toFixed(4) + ',' + Number(p.lng).toFixed(4); if (!seen.has(k)) { seen.add(k); all.push(p); } });
+      all.forEach(p => { p._km = DayPlan.distM(n, p) / 1000; });
+      results = [...all.filter(p => p._km <= 30).sort((x, y) => x._km - y._km), ...all.filter(p => !(p._km <= 30))];
+    } else results = await Routes.searchPlace(q);
     if (seq !== this._seq) return; // 더 최근 검색이 있으면 무시
     this.results = results;
     const sampleNote = Routes.lastSource === 'offline' || navigator.onLine === false
@@ -293,7 +303,7 @@ const PlacePicker = {
     box.innerHTML = this.results.map((p, i) => `
       <button class="pp-item${p.isAddr ? ' pp-exact' : ''}" onclick="PlacePicker.pick(${i})">
         <span class="pp-pin"><img src="img/icons/pin.png" alt=""></span>
-        <span><b>${U.esc(p.name)}</b>${PlacePicker.addrHTML(p)}</span>
+        <span><b>${U.esc(p.name)}</b>${this.near && p._km <= 30 ? ` <small class="pp-near">${U.esc(this.near.label || '')}에서 ${p._km < 1 ? Math.round(p._km * 1000) + 'm' : p._km.toFixed(1) + 'km'}</small>` : ''}${PlacePicker.addrHTML(p)}</span>
       </button>`).join('') + sampleNote;
   },
   pick(i) { this.done(this.results[i]); },

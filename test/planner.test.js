@@ -54,4 +54,25 @@ const al = Planner.alarms({ ...s, date: '2099-01-02' }, Planner.compute({ ...s, 
 // 준비 45분: '출발 1시간 전'(06:00)은 기상(06:15)보다 먼저라 빠짐 (11-25 점검, test/wakeorder.test.js)
 assert.deepStrictEqual(al.map(a => a.key), ['night', 'wake', 'pre', 'depart']);
 console.log('✓ 알람', al.map(a => `${a.key} ${hm(a.at)}`).join(', '));
+{ // 골프 라운딩 전 식사: 클럽하우스 / 다른 식당 (12/03)
+  const g = { teeOff: '12:20', mealBefore: true, mealAfter: false };
+  assert.strictEqual(Planner.golfMeet(g), '10:20');                                   // 티오프 1시간 전 + 식사 60분
+  const gr = { ...g, pre: { where: 'rest', min: 60, legMin: 12, place: { name: '진미해장국', lat: 37.3, lng: 126.6 } } };
+  assert.strictEqual(Planner.golfMeet(gr), '10:08');                                  // + 식당 → 골프장 12분
+  assert.strictEqual(Planner.golfMeet({ ...g, pre: { where: 'rest', min: 40 } }), '10:40'); // 식당을 아직 안 골랐으면 클럽하우스처럼
+  const course = { name: '더헤븐CC', lat: 37.25, lng: 126.6 };
+  const gs = { id: 'g', title: '골프', kind: '골프', date: '2099-01-03', arriveBy: '10:00', mode: 'car', dest: course, origin: { name: '집', lat: 37.5, lng: 127 }, prepMin: 60, bufferMin: 10,
+    route: { travelMin: 50, source: 'tmap', steps: [{ type: 'car', label: '자가용', min: 50 }] }, golf: gr, alarm: {}, repeat: { type: 'none', days: [] } };
+  assert.strictEqual(Planner.goTo(gs).name, '진미해장국');
+  const pl = Planner.compute(gs), t = pl.items.map(i => `${hm(i.at)} ${i.title}`);
+  assert.ok(t.includes('09:50 진미해장국 도착'), t.join(' / '));
+  assert.ok(t.includes('10:00 진미해장국에서 식사'));
+  assert.ok(t.includes('11:00 골프장으로 출발'));
+  assert.ok(t.includes('11:12 더헤븐CC 도착'));
+  assert.ok(t.includes('12:20 티오프'));
+  assert.strictEqual(Planner.goTo({ ...gs, golf: { ...gr, mealBefore: false } }).name, '더헤븐CC');
+  const late = Planner.compute({ ...gs, arriveBy: '11:30' });
+  assert.ok(late.warnings.some(w => w.includes('티오프보다')));
+  console.log('✓ 골프 라운딩 전 식사 (클럽하우스·다른 식당)');
+}
 console.log('\n모든 계산 확인 완료');
