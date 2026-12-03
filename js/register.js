@@ -689,10 +689,18 @@ const Register = {
 
   pick(field, title) {
     PlacePicker.open(title, p => {
+      const prevDest = field === 'dest' ? this.d.dest : null;
       this.d[field] = p;
       this.d.route = null; this.d.accessRoute = null; this.opts = []; this.accessOpts = []; // 장소가 바뀌면 경로 새로
       if (field === 'origin') { this.unchain(); this.awayCheck(); }
       if (field === 'dest') {
+        // 12/03: 장소를 바꾸면 이름도 따라 바꿈 (이름 칸이 없어서 '국가건강검진 (루카스…)'이 365월곶한의원 일정에 남아 있던 문제)
+        // 이름에서 알던 종류(예: '연말 파티' → 모임)는 그대로 지킴
+        if (prevDest && this.d.title && !this.d.titleAuto && !(prevDest.lat === p.lat && prevDest.lng === p.lng)) {
+          const fromTitle = (this.KIND_RULES.find(([, re]) => re.test(this.d.title)) || [])[0];
+          if (fromTitle && !this.d.kindSet) { this.d.kind = fromTitle; this.d.kindSet = true; }
+          this.d.titleAuto = true;
+        }
         this.syncKind();   // 골프장·병원 등 고르면 종류 자동
         if (this.d.kind === '골프' && !this.d.modeSet && this.d.mode === 'transit') this.d.mode = 'car';   // 골프장은 보통 차로
       }
