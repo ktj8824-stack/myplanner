@@ -509,6 +509,10 @@ const Routes = {
     return { scheme, web, by };
   },
 
+  /** 자가용 길안내에 쓸 앱: 마이 > '차에 타면 자동 길안내'에서 고른 선호 내비 (카카오맵이면 카카오맵, 나머지는 티맵) — 12/03 */
+  carNavApp() { return (typeof State !== 'undefined' && State.settings && State.settings.navApp) === 'kakaomap' ? 'kakaomap' : 'tmap'; },
+  navName(app) { return app === 'kakaomap' ? '카카오맵' : '티맵'; },
+
   openNav(app, mode, origin, dest) {
     const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     const mobile = isNative || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');

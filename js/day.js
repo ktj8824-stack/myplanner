@@ -312,7 +312,7 @@ const DayView = {
   navLabel(x) {
     const m = this.modeOf(x.s);
     if (m === 'taxi') return { app: 'kakaot', icon: '🚕', text: '카카오T 부르기' };
-    if (m === 'car') return { app: 'tmap', icon: '🚗', text: '티맵 길안내' };
+    if (m === 'car') { const app = Routes.carNavApp(); return { app, icon: '🚗', text: Routes.navName(app) + ' 길안내' }; }   // 선호 내비 따라 (12/03)
     return { app: 'kakaomap', icon: m === 'walk' ? '🚶' : '🗺️', text: m === 'walk' ? '걷기 길안내' : '길안내 시작' };
   },
   /** 출발 줄 아래 작은 길안내 버튼 (지금 갈 일정은 진하게) */

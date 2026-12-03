@@ -77,8 +77,14 @@ const Timeline = {
       </div>
 
       <div class="nav-btns">
-        <button class="btn" onclick="Timeline.nav('kakaomap')">🗺️ 카카오맵 경로</button>
-        ${navMode === 'taxi' ? `<button class="btn primary" onclick="Routes.openNav('kakaot')">카카오T 부르기</button>` : `<button class="btn primary" onclick="Timeline.nav('${['car'].includes(navMode) ? 'tmap' : 'kakaomap'}')">${navMode === 'car' ? '티맵 길안내' : '길안내 시작'}</button>`}
+        ${(() => {
+          // 자가용: 선호 내비(마이 > 자동 길안내에서 고른 앱)가 오른쪽 큰 버튼, 다른 앱은 왼쪽 — 12/03
+          const car = navMode === 'car', main = car ? Routes.carNavApp() : 'kakaomap';
+          const left = car && main === 'kakaomap' ? `<button class="btn" onclick="Timeline.nav('tmap')">🚗 티맵 길안내</button>` : `<button class="btn" onclick="Timeline.nav('kakaomap')">🗺️ 카카오맵 경로</button>`;
+          const right = navMode === 'taxi' ? `<button class="btn primary" onclick="Routes.openNav('kakaot')">카카오T 부르기</button>`
+            : `<button class="btn primary" onclick="Timeline.nav('${main}')">${car ? Routes.navName(main) + ' 길안내' : '길안내 시작'}</button>`;
+          return left + right;
+        })()}
       </div>
       ${plan.homeAt && s.dest && s.goHome && s.goHome.to ? `<button class="btn ghost full-w" style="margin:-4px 0 12px" onclick="Timeline.navHome()">🏠 끝나고 집으로 길안내 (${U.esc(Planner.MODES[s.goHome.mode || 'transit'].label)})</button>` : ''}
 
