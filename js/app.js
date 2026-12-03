@@ -64,11 +64,21 @@ const App = {
       });
     }
     if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then(r => { try { r.update(); } catch (e) {} }).catch(() => {});
+      // 12/03: 새 버전을 받으면 바로 새 화면으로 (예전엔 한 번 더 껐다 켜야 바뀌어서 '보여준 화면과 내 폰이 다르다'가 생김)
+      // 입력 중(일정 추가·AI 비서·시트 열림)이면 다음에 화면을 옮길 때 새로고침
+      const had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!had || App._reloading) return;
+        const busy = () => ['register', 'assistant'].includes(App.current) || (typeof Sheet !== 'undefined' && Sheet.isOpen()) || document.getElementById('ringing').innerHTML.trim();
+        if (!busy()) { App._reloading = true; return location.reload(); }
+        App._reloadPending = true;
+      });
     }
   },
 
   navigate(name, params = {}) {
+    if (this._reloadPending && !['register', 'assistant'].includes(name) && !this._reloading) { this._reloading = true; return location.reload(); }
     if (typeof AutoNav !== 'undefined' && AutoNav.closeGuide) AutoNav.closeGuide(true);   // 자동 길안내 가이드가 떠 있으면 닫고 이동
     this.current = name;
     this.params = params;
