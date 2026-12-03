@@ -408,11 +408,11 @@ const DayView = {
     }
     if (!d.pending) {
       h += `<div class="tl-item home ${past(d.homeAt)}"><div class="tl-time">${U.hm(d.homeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>집 도착</b><small>${d.slack >= 0 ? `집에서 ${U.durLabel(d.slack)} 있다가 출발` : '도착하자마자 다시 출발해야 해요'}</small></div></div>`;
-      const late = d.lateMin, arrive = d.arriveAt, endLink = d.assumed ? ` <button class="link" onclick="DayView.askEnd('${U.esc((x.prev.s.baseId || x.prev.s.id))}')">· 앞 일정 끝나는 시간 넣기</button>` : '';
-      if (!late && d.slack < 0) h += `<div class="dv-gap">⏱ 집에 들렀다 가면 여유 없이 <b>${U.hm(arrive)}</b> 도착 (약속 ${U.hm(x.start)})${endLink}</div>`;
-      else h += late > 0
-        ? `<div class="dv-gap bad">⚠️ 집에 들렀다 가면 <b>${U.esc(s.title)}</b>에 <b>${U.durLabel(late)}</b> 늦어요 (${U.hm(arrive)} 도착)${endLink}</div>`
-        : `<div class="dv-free ok"><div><b>집에 들렀다 가도 늦지 않아요</b><small>집에서 ${U.durLabel(d.slack)} 쉬었다가 ${U.hm(x.plan.departAt)}에 나가면 ${U.hm(x.plan.arriveAt)} 도착${d.assumed ? ` · 앞 일정을 1시간으로 보고 계산했어요 <button class="link" onclick="DayView.askEnd('${U.esc((x.prev.s.baseId || x.prev.s.id))}')">끝나는 시간 넣기</button>` : ''}</small></div></div>`;
+      // 12/03 사용자 요청: '○○에 N분 늦어요 (HH:MM 도착)'만 짧게, 'N분 늦어요'만 빨간색, 글씨 크기는 '도착하자마자…'와 같게. 끝나는 시간 넣기 링크는 뺌
+      const late = d.lateMin, arrive = d.arriveAt;
+      if (late > 0) h += `<div class="dv-note">${U.esc(s.title)}에 <span class="late">${U.durLabel(late)} 늦어요</span> (${U.hm(arrive)} 도착)</div>`;
+      else if (d.slack < 0) h += `<div class="dv-note">${U.esc(s.title)}에 여유 없이 ${U.hm(arrive)} 도착</div>`;
+      else h += `<div class="dv-note">${U.esc(s.title)}에 늦지 않아요 (${U.hm(x.plan.arriveAt)} 도착)</div>`;
     }
     h += `<button class="dv-home-btn undo" onclick="event.stopPropagation();DayView.homeFirst('${U.esc(baseId)}', false)">↩ 집에 안 들르고 바로 가요</button>`;
     return h;

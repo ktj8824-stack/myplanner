@@ -1147,3 +1147,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .dv-free.ok b { color: #138A4B; }
 .tl > .dv-home-btn { position: relative; overflow: visible; }
 .tl > .dv-home-btn::before { content: ''; position: absolute; left: -23px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
+/* 12/03 집에 들렀다 가요 안내: 타임라인 작은 글씨와 같은 크기, 'N분 늦어요'만 빨간색 */
+.dv-note { margin: -4px 0 10px 92px; font-size: 15px; color: var(--muted); line-height: 1.45; }
+.dv-note .late { color: #E5484D; font-weight: 700; }
+.tl > .dv-note { position: relative; }
+.tl > .dv-note::before { content: ''; position: absolute; left: -21px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
