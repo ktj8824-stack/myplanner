@@ -7,14 +7,16 @@
 # 여러 번 실행해도 안전합니다 (두 번째부터는 갱신만 함).
 # =====================================================================
 set -e
-APP_DIR="$HOME/Documents/myplanner-app"
+APP_DIR="${APP_DIR:-$HOME/Documents/myplanner-app}"   # GitHub 빌드(CI)에서는 저장소 폴더
 BUNDLE_ID="kr.myplanner.app"
 TEAM_ID="WKR837G6CH"
 
 step() { echo; echo "▶ $1"; }
 
 step "1/6 최신 코드 받기"
-if [ -d "$APP_DIR/.git" ]; then
+if [ -n "$CI" ]; then
+  echo "   GitHub 빌드: 받은 코드 그대로 사용"
+elif [ -d "$APP_DIR/.git" ]; then
   git -C "$APP_DIR" pull --ff-only
 else
   git clone https://github.com/ktj8824-stack/myplanner.git "$APP_DIR"
@@ -103,6 +105,7 @@ sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $BUILD;/
 sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' "$PB"
 echo "   버전 $MV (빌드 $BUILD)"
 
+if [ -n "$CI" ]; then echo; echo "✅ 준비 끝 (GitHub 빌드)"; exit 0; fi
 step "6/6 엑스코드 열기"
 open ios/App/App.xcodeproj
 echo

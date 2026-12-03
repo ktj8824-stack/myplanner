@@ -1,0 +1,82 @@
+# 마이플래너 아이폰 앱을 맥 없이 GitHub 맥 컴퓨터에서 빌드해 App Store Connect(TestFlight)에 올려요.
+# 실행: GitHub → Actions → 'iOS 앱스토어 올리기' → Run workflow (버전 입력)
+# 필요한 Secrets: ASC_KEY_ID · ASC_ISSUER_ID · ASC_KEY_P8 (App Store Connect API 팀 키, 관리자)
+# 서명: 인증서 파일 없이 애플 클라우드 서명
+name: iOS 앱스토어 올리기
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '앱 버전 (예: 1.0.0)'
+        required: true
+        default: '1.0.0'
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 가장 새 Xcode 고르기 (앱스토어는 최신 SDK 빌드만 받아요)
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+      - name: 아이폰 프로젝트 만들기 (맥에서 쓰던 준비 스크립트 그대로)
+        env:
+          CI: 'true'
+          APP_DIR: ${{ github.workspace }}
+          MP_VERSION: ${{ inputs.version }}
+        run: bash scripts/setup-ios.sh
+      - name: API 키 준비
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          test -n "$ASC_KEY_P8" || { echo "::error::ASC_KEY_P8 Secret 이 없어요"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+      - name: 빌드 (Archive)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          BUILD=$(TZ=Asia/Seoul date +%Y%m%d%H%M)
+          echo "빌드 번호 $BUILD · 버전 ${{ inputs.version }}"
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            MARKETING_VERSION='${{ inputs.version }}' CURRENT_PROJECT_VERSION="$BUILD" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: App Store Connect 로 올리기
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>WKR837G6CH</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/out" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "올리기 끝 — App Store Connect → TestFlight 에서 10~30분 뒤 빌드가 보여요"
+      - name: 키 지우기
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
