@@ -554,6 +554,9 @@ const Settings = {
         <label class="lbl q-lbl">알림</label>
         <div class="muted small" style="line-height:1.7">모든 일정에 자동으로 울려요<br>· 전날 밤 9시 미리 안내<br>· 기상 알람 — 아침 일정일 때만 (전체 화면)<br>· 출발 1시간 전 · 30분 전 알림<br>· 출발 알람 (전체 화면)</div>
         <button class="btn ghost" onclick="Settings.test()">🔊 알람 미리 듣기</button>
+        <label class="lbl">도착하면 알림 끄기</label>
+        <div class="seg">${[[true, '켜기'], [false, '끄기']].map(([v, l]) => `<button class="${Alarm.arriveOn() === v ? 'on' : ''}" onclick="Settings.setArrive(${v})">${l}</button>`).join('')}</div>
+        <p class="muted small" style="margin:8px 0 0">골프장처럼 목적지에 먼저 도착해 있으면 그 일정의 남은 출발 알림이 울리지 않아요. 앱을 닫아 둬도 되려면 위치를 '항상 허용'으로 해 주세요. 위치를 못 잡으면 평소대로 울려요.</p>
       </div>
 
       ${this.devOn() ? `<details class="card">
@@ -712,6 +715,7 @@ const Settings = {
       html += row(ns.fullScreen, '전체 화면 알람', '잠금 화면 위로 알람 화면을 띄워요 (안드로이드 14+)', "Alarm.openSettings('fullscreen')");
       if (ns.battery !== undefined) html += row(ns.battery, '배터리 사용 제한 없음', "절전 때문에 알람이 늦거나 빠지지 않게 해요. 목록에서 마이플래너를 '제한 없음'(최적화 안 함)으로 바꿔 주세요", "Alarm.openSettings('battery')");
       if (ns.alarmVolume === 0) html += `<div class="check-row bad"><span class="check-ic">🔈</span><div class="grow"><b>알람 소리가 0이에요</b><small>울릴 때는 잠시 중간 크기로 올려서 깨워 드려요. 평소에도 들리게 하려면 폰의 알람 음량을 올려 주세요.</small></div></div>`;
+      if (Alarm.arriveOn() && ns.bgLocation !== undefined) html += row(ns.bgLocation, "위치 '항상 허용'", '도착하면 알림 끄기에 필요해요. 앱 정보 > 권한 > 위치에서 골라 주세요', 'Settings.arrivePerm()');
       html += `<button class="btn primary" style="width:100%;margin:10px 0 4px" onclick="Settings.testReal()">⏰ 1분 뒤 진짜 알람 울려 보기</button>
         <p class="muted small" style="margin-top:4px">누른 뒤 화면을 끄고 기다려 보세요. 잠금 화면 위로 알람이 뜨고 소리가 나면 준비 완료예요.</p>`;
       html += `<p class="muted small">앞으로 ${Alarm.NATIVE_DAYS}일 알림 ${ns.planned ?? 0}개를 폰에 맡겨 두었어요 (지금 예약 ${ns.scheduled}개, 매일 새벽 자동 보충). 앱을 오래 열지 않아도 이어서 울려요. 삼성 휴대폰은 '배터리 > 백그라운드 사용 제한'에서 마이플래너를 제외하면 더 안정적이에요.</p>`;
@@ -725,6 +729,21 @@ const Settings = {
   },
 
   set(k, v) { State.settings[k] = v; State.save(); this.render(); },
+  /** 도착하면 알림 끄기 켜기/끄기 → 켜면 위치 권한부터 */
+  async setArrive(v) {
+    State.settings.arriveQuiet = v; State.save(); this.render();
+    if (v) await this.arrivePerm();
+    try { await Alarm.rescheduleAll(); } catch (e) {}
+  },
+  async arrivePerm() {
+    const G = Alarm.isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+    if (G) { try { const p = await G.checkPermissions(); if (p.location !== 'granted') await G.requestPermissions(); } catch (e) {} }
+    const ns = await Alarm.nativeStatus();
+    if (ns && ns.bgLocation === false) {
+      if (confirm("앱을 닫아 둬도 도착을 알아채려면 위치를 '항상 허용'으로 바꿔야 해요.\n설정 > 권한 > 위치로 갈까요?")) Alarm.openSettings('location');
+    } else if (!ns && !G) U.toast('앱을 열 때 목적지에 와 있으면 남은 알림을 꺼 드려요.');
+    this.alarmCheck();
+  },
   setKey(k, v) { v = v.trim(); if (v) localStorage.setItem('mp_key_' + k, v); else localStorage.removeItem('mp_key_' + k); U.toast('저장했어요.'); },
   setHomeWin(k, v) { State.settings.homeWin = { ...AutoNav.homeWin(), [k]: v }; State.save(); this.render(); },
   pickHome() {

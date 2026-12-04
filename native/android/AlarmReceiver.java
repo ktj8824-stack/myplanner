@@ -15,6 +15,8 @@ import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 
+import org.json.JSONObject;
+
 /**
  * 알람 시각이 되면 호출됩니다.
  * - 잠금 화면/꺼진 화면: 전체 화면 알람(AlarmActivity)을 띄움
@@ -42,11 +44,52 @@ public class AlarmReceiver extends BroadcastReceiver {
         AlarmStore.remove(ctx, id);
         Log.d(TAG, "알람 실행 " + kind + " " + id + " " + title);
 
+        // 도착하면 알림 끄기: 이 일정의 목적지(골프장 등)에 이미 와 있으면 울리지 않음 (12/04)
+        final Context app = ctx.getApplicationContext();
+        final long now = System.currentTimeMillis();
+        if (!AlarmStore.KIND_REFILL.equals(kind) && scheduleId != null && !scheduleId.isEmpty()) {
+            if (ArriveCheck.arrived(app, scheduleId, now)) {
+                Log.d(TAG, "이미 도착한 일정 → 조용히 " + id);
+                AlarmScheduler.syncWindow(app);
+                return;
+            }
+            final JSONObject zone = ArriveCheck.zone(app, scheduleId, now);
+            if (zone != null && ArriveCheck.canLocate(app)) {
+                final PendingResult pr = goAsync();
+                final String k = kind;
+                ArriveCheck.locate(app, loc -> {
+                    boolean done = false;
+                    try {
+                        if (ArriveCheck.inside(zone, loc)) {
+                            Log.d(TAG, "목적지 도착 확인 → 남은 알림 끔 " + scheduleId);
+                            ArriveCheck.markArrived(app, scheduleId, zone.optLong("until"));
+                            ArriveCheck.postQuietNotice(app, id, zone, scheduleId);
+                            AlarmScheduler.syncWindow(app);
+                        } else {
+                            done = handle(app, k, id, title, body, scheduleId, rep, snoozeUntil, snoozeTrip, snoozeDue, pr);
+                        }
+                    } catch (Exception e) {
+                        // 무슨 일이 있어도 알람은 울려야 함
+                        Log.e(TAG, "도착 확인 실패 → 평소대로", e);
+                        if (!AlarmStore.KIND_RECHECK.equals(k)) ring(app, id, title, body, scheduleId, rep, snoozeUntil, snoozeTrip, snoozeDue);
+                    } finally {
+                        if (!done) pr.finish();
+                    }
+                });
+                return;
+            }
+        }
+        handle(ctx, kind, id, title, body, scheduleId, rep, snoozeUntil, snoozeTrip, snoozeDue, null);
+    }
+
+    /** 실제로 울리거나 알림을 띄움. pr: 이미 goAsync()로 받은 것 (재계산이 넘겨받아 끝내면 true) */
+    private boolean handle(Context ctx, String kind, int id, String title, String body, String scheduleId,
+                           int rep, long snoozeUntil, boolean snoozeTrip, long snoozeDue, PendingResult pr) {
         switch (kind) {
             case AlarmStore.KIND_RECHECK:
                 // 네트워크(티맵) 조회는 시간이 걸리므로 비동기로 처리 — 끝나면 3일 창도 다시 동기화
-                Recheck.run(ctx.getApplicationContext(), id, goAsync());
-                return;
+                Recheck.run(ctx.getApplicationContext(), id, pr != null ? pr : goAsync());
+                return true;
             case AlarmStore.KIND_NOTE:
                 postNote(ctx, id, title, body, scheduleId);
                 break;
@@ -56,6 +99,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 ring(ctx, id, title, body, scheduleId, rep, snoozeUntil, snoozeTrip, snoozeDue);
         }
         AlarmScheduler.syncWindow(ctx);
+        return false;
     }
 
     public static final String NOTE_CHANNEL_ID = "mp_notes_v1";

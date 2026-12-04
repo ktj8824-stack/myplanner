@@ -85,7 +85,9 @@ const perms = [
   'android.permission.WAKE_LOCK',
   'android.permission.VIBRATE',
   'android.permission.ACCESS_FINE_LOCATION',
-  'android.permission.ACCESS_COARSE_LOCATION'
+  'android.permission.ACCESS_COARSE_LOCATION',
+  // 도착하면 알림 끄기: 알림 직전 백그라운드에서 위치 확인 (사용자가 '항상 허용'을 골라야 동작, 플레이 콘솔 위치 권한 신고 필요)
+  'android.permission.ACCESS_BACKGROUND_LOCATION'
 ];
 const addPerms = perms.filter(p => !man.includes(`"${p}"`)).map(p => `    <uses-permission android:name="${p}" />`).join('\n');
 if (addPerms) man = man.replace('</manifest>', `${addPerms}\n</manifest>`);

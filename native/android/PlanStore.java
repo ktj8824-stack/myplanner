@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
  *   alarms:   [{ id, at, title, body, scheduleId, kind: "full"|"note" }],
  *   rechecks: [{ id, at, occId, anchor, fixedMin, travelMin, plannedDepart, wake, wakeId, preId, departId,
  *                sx, sy, ex, ey, title, lastNotified }],
+ *   arrive:   [{ sid, pts:[{lat,lng}], r, from, until, title, place }]   // 도착하면 알림 끄기 (ArriveCheck)
  *   tmapKey:  "...",
  *   live:     { occId: { travelMin, checkedAt, prevMin } }   // 백그라운드에서 잰 실시간 값 (앱이 가져감)
  * }
