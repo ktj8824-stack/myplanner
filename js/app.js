@@ -43,6 +43,8 @@ const App = {
       }
     }
     if (typeof AutoNav !== 'undefined') AutoNav.init(); // 차에 타면 자동 길안내 (?go=next · myplanner://next)
+    // 아이폰: 추적 허용 창을 앱을 켜자마자 먼저 (알림 권한 창보다 앞 — 겹치면 iOS가 띄우지 않음, 애플 심사 12/05)
+    if (typeof Ads !== 'undefined') { try { await Ads.askTracking(); } catch (e) {} }
     await Alarm.init();
     if (this.current === 'home') Home.render();
 
