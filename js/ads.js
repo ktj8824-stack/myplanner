@@ -55,6 +55,28 @@ const Ads = {
     return Math.max(0, Math.round(navTop + this.GAP - safe));
   },
 
+  /** 아이폰: 앱을 켜면 바로(화면이 활성화된 뒤) '추적 허용' 여부를 먼저 물음 — 애플 심사 2.1 (12/05)
+   *  예전엔 첫 광고 화면에서만 물어서, 시작·로그인 화면에 머문 심사관(아이패드)은 창을 못 봤음.
+   *  알림 권한 같은 다른 시스템 창과 겹치면 iOS가 이 창을 띄우지 않으므로 알림 준비보다 먼저 부름 */
+  async askTracking() {
+    if (this._attAsked || !this.native() || this.platform() !== 'ios') return;
+    const A = this.plugin();
+    if (!A || !A.trackingAuthorizationStatus || !A.requestTrackingAuthorization) return;
+    this._attAsked = true;
+    try {
+      const capApp = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      // 앱이 아직 활성 상태가 아니면 iOS가 창을 무시함 → 활성이 될 때까지 (최대 5초) 기다림
+      for (let i = 0; i < 20 && capApp && capApp.getState; i++) {
+        const st = await capApp.getState().catch(() => null);
+        if (!st || st.isActive) break;
+        await new Promise(r => setTimeout(r, 250));
+      }
+      await new Promise(r => setTimeout(r, 600));   // 첫 화면이 그려진 뒤
+      const t = await A.trackingAuthorizationStatus();
+      if (t && t.status === 'notDetermined') await A.requestTrackingAuthorization();
+    } catch (e) { console.warn('[Ads] ATT', e && e.message); }
+  },
+
   /** 애드몹 준비 (한 번만). 아이폰은 처음 광고 전에 '추적 허용' 여부를 물음 (애플 ATT, 개인정보처리방침 2-2)
    *  허용하지 않아도 광고는 나오고, 광고 ID만 쓰지 않음 */
   async initOnce(A) {
