@@ -1146,6 +1146,12 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .dv-home-btn.undo { border-style: solid; border-color: var(--line); font-size: 13px; color: var(--muted); }
 .dv-free.ok { background: #E8F7EE; }
 .dv-free.ok b { color: #138A4B; }
+/* 12/04 빈 시간 카드: 경유지 등록 줄처럼 타임라인 전체 폭으로 크게 */
+.tl > .dv-free.wide { margin: 6px 0 14px; padding: 16px 16px; z-index: 1; }
+.tl > .dv-free.wide::before { display: none; }
+.dv-free.wide b { font-size: 17px; }
+.dv-free.wide small { font-size: 13px; }
+.dv-free.wide .btn { padding: 10px 16px; font-size: 15px; font-weight: 800; }
 .tl > .dv-home-btn { position: relative; overflow: visible; }
 .tl > .dv-home-btn::before { content: ''; position: absolute; left: -23px; top: -16px; bottom: -16px; width: 2px; background: var(--line); pointer-events: none; }
 /* 12/03 집에 들렀다 가요 안내: 타임라인 작은 글씨와 같은 크기, 'N분 늦어요'만 빨간색 */

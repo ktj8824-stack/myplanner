@@ -361,6 +361,9 @@ const DayView = {
       const id = s.occId || s.id;
       const past = t => (t.getTime() < now ? 'past' : '');
       let h = '';
+      const home = State.settings.home, baseId = s.baseId || s.id;
+      const canStop = !!(x.prev && !trip && !s._shared && !s.startNow && x.prevPlace && x.start.getTime() > now);
+      let freeShown = false;
       if (x.prev) {
         if (x.conflict && x.lateMin) {
           h += `<div class="dv-gap bad">⚠️ ${U.esc(Planner.chainLateLine(plan, s))}</div>`;
@@ -368,19 +371,24 @@ const DayView = {
           h += `<div class="dv-gap bad">⚠️ 앞 일정 ${x.knownEnd ? '끝나기' : '시작하기'} 전에 출발해야 해요${x.canChain ? ' · 앞 일정 장소에서 출발하면 줄어들 수 있어요' : ''}</div>`;
         } else if (x.knownEnd) {
           // 빈 시간: 앞 약속이 끝나고 이 약속으로 출발하기 전까지 (이동 시간은 이미 빠짐)
+          // 12/04: 빈 시간 카드를 줄 전체 폭으로 키우고, '끼워 넣기'와 '경유지 등록'을 '채우기' 버튼 하나로 합침
           const endHM = U.hm(DayPlan.endOf(x.prev));
-          h += `<div class="dv-free">
+          const canFill = canStop || x.gapMin >= 30;
+          freeShown = true;
+          h += `<div class="dv-free wide">
             <div><b>빈 시간 ${U.durLabel(x.gapMin)}</b><small>${endHM} ~ ${U.hm(plan.departAt)} · 다음 약속까지 이동 시간은 빼고 계산했어요</small></div>
-            ${x.gapMin >= 30 ? `<button class="btn small" onclick="App.navigate('register',{date:'${ymd}',insert:{end:'${endHM}'}})">＋ 끼워 넣기</button>` : ''}
+            ${canFill ? `<button class="btn small" onclick="event.stopPropagation();DayView.fill('${U.esc(baseId)}','${endHM}',${canStop})">＋ 채우기</button>` : ''}
           </div>`;
         }
         // 12/03: '앞 일정 시작부터 … 뒤 출발 · 앞 약속 끝나는 시간 넣기'·'○○에서 바로 출발로 바꾸기'는 없앰 (자동으로 앞 일정 장소에서 출발)
       }
-      const home = State.settings.home, baseId = s.baseId || s.id;
       const detour = x.prev ? DayPlan.homeDetour(x, home) : null;
       if (detour) h += this.detourRows(x, i, detour, next, past);
-      else if (x.prev && !trip && !s._shared && !s.startNow && x.prevPlace && x.start.getTime() > now)
-        h += `<button class="dv-home-btn via" onclick="event.stopPropagation();DayView.pickStop('${U.esc(baseId)}')"><span class="plus">＋</span> 경유지 등록 <small>집 · 회사 · 다른 곳</small></button>`;
+      else if (canStop && !freeShown) {
+        // 앞 일정 끝나는 시간을 몰라 빈 시간 카드가 없을 때: 같은 '채우기'를 긴 줄 버튼으로
+        const endHM = U.hm(DayPlan.endOf(x.prev) || Planner.addMin(DayPlan.startOf(x.prev), DayPlan.ASSUME_STAY_MIN));
+        h += `<button class="dv-home-btn via" onclick="event.stopPropagation();DayView.fill('${U.esc(baseId)}','${endHM}',true)"><span class="plus">＋</span> 사이에 일정 채우기</button>`;
+      }
       if (!plan.chained && !detour) h += `<div class="tl-item wake ${past(plan.wakeAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(plan.wakeAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${Planner.isDayPrep(plan) ? '준비 시작' : '기상 · 준비'}</b><small>준비 ${s.prepMin}분${i ? ' · 집에 들렀다 가는 일정' : ''}</small></div></div>`;
       const depAt = detour && !detour.pending && detour.slack < 0 ? detour.homeAt : plan.departAt;   // 집에 늦게 도착하면 실제로 나가는 시각
       h += `<div class="tl-item depart ${past(depAt)}" onclick="App.navigate('timeline',{id:'${id}'})"><div class="tl-time">${U.hm(depAt)}</div><div class="tl-dot"></div><div class="tl-body"><b>${U.esc((s.origin && s.origin.name) || '집')}에서 출발</b><small>${U.modeIcon(trip ? s.trip.accessMode : s.mode)} ${Planner.MODES[trip ? s.trip.accessMode : s.mode].label}${(plan.route || (trip ? s.accessRoute : s.route)) ? ' · ' + U.durLabel((plan.route || (trip ? s.accessRoute : s.route)).travelMin) : ''}${depAt !== plan.departAt ? ` · 원래 ${U.hm(plan.departAt)} 출발` : ''}</small></div></div>`;
@@ -471,6 +479,14 @@ const DayView = {
     const n = this.navLabel(x);
     if (n.app === 'kakaot') return Routes.openNav('kakaot');
     Routes.openNav(n.app, this.modeOf(x.s), null, home);
+  },
+
+  /** 12/04 빈 시간 '채우기': 새 일정으로 넣기(머무는 일정) · 잠깐 들렀다 가기(경유) 중 고르기 */
+  fill(id, endHM, canStop) {
+    const ymd = this.date;
+    Sheet.open(`<div class="sheet-head"><b>빈 시간 어떻게 채울까요?</b><button class="x" aria-label="닫기" onclick="Sheet.close()">✕</button></div>
+      <button class="input place-btn" style="margin-bottom:8px;height:auto;padding:12px 14px;text-align:left;white-space:normal" onclick="Sheet.close();App.navigate('register',{date:'${ymd}',insert:{end:'${U.esc(endHM)}'}})">📅 <span><b>새 일정 넣기</b><br><small class="muted">카페·미팅처럼 머무는 일정을 넣어요</small></span></button>
+      ${canStop ? `<button class="input place-btn" style="height:auto;padding:12px 14px;text-align:left;white-space:normal" onclick="Sheet.close();DayView.pickStop('${U.esc(id)}')">📍 <span><b>잠깐 들렀다 가기</b><br><small class="muted">집·회사 등을 거쳐서 다음 일정으로 바로 가요</small></span></button>` : ''}`);
   },
 
   /** 들를 곳 고르기: 집 · 회사 · 지정한 곳 · 다른 곳 찾기 */
