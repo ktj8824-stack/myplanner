@@ -74,7 +74,11 @@ const DayPlan = {
       const r = { ...x, start: this.startOf(x), end: this.endOf(x) };
       const prev = list[i - 1];
       if (prev) {
-        const pStart = this.startOf(prev), pEnd = this.endOf(prev);
+        const pStart = this.startOf(prev);
+        let pEnd = this.endOf(prev);
+        // 끝을 정하지 않은 앞 일정(기본 머무는 시간)이 다음 출발보다 늦게 끝나면 잠깐 들르는 일정으로 봄 → 끝 모름 (12-04 점검 M23)
+        const firm = Planner.isTrip(prev.s.mode) || !!Planner.explicitEndHM(prev.s);
+        if (pEnd && !firm && x.plan.departAt < pEnd) pEnd = null;
         const ref = pEnd || pStart;
         r.prev = prev;
         r.knownEnd = !!pEnd;

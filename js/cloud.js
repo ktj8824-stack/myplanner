@@ -337,6 +337,18 @@ const Cloud = {
     await Alarm.rescheduleAll();
   },
 
+  /** 로그아웃 뒤(설정 화면): 못 올린 변경이 없으면 이 계정 일정을 폰에서 치우고 '이 폰 일정의 주인'도 지움.
+   *  주인을 남겨 두면 로그아웃 상태에서 새로 만든 일정이 앞 계정 것으로 여겨져, 다른 계정으로 로그인할 때 올라가지도 않고 지워짐 (12-04 점검).
+   *  못 올린 변경이 있으면 그대로 둠(같은 계정으로 다시 로그인하면 올라감). 치웠으면 true */
+  forgetDevice() {
+    let left = 0; try { left = Object.keys(this._dirty() || {}).length; } catch (e) {}
+    if (left) return false;
+    State.schedules = State.schedules.filter(s => s.demo);
+    State.save();
+    try { localStorage.removeItem(this.OWNER_KEY); } catch (e) {}
+    return true;
+  },
+
   /* ---------- 동기화 ---------- */
   /** 바뀐 일정 기록: 그 일정의 수정 시각(지웠으면 지운 시각)을 함께 저장 → 올리는 중에 또 고쳐도 놓치지 않음 */
   markDirty(id) {

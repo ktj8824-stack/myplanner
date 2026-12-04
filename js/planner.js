@@ -86,6 +86,13 @@ const Planner = {
     if (!s.arriveBy) return '';
     return this.hmAdd(s.arriveBy, this.stayMin(s));
   },
+  /** 직접 정한 끝나는 'HH:MM'만 (끝나는 시간·고른 머무는 시간·골프). 종류 기본값으로 짐작한 끝은 '' (12-04 점검) */
+  explicitEndHM(s) {
+    if (!s || this.isTrip(s.mode)) return '';
+    if (s.endBy && /^\d\d:\d\d$/.test(s.endBy)) return s.endBy;
+    if (this.isGolf(s) || Number(s.stayMin) > 0) return this.endHM(s);
+    return '';
+  },
   /** 머무는 시간(분): 고른 값 → 종류 기본값 → 1시간 */
   stayMin(s) {
     const v = Number(s && s.stayMin);
@@ -311,16 +318,21 @@ const Planner = {
     // 앞 일정이 이 일정보다 늦게 끝나면(시간을 앞으로 당긴 경우) 이어서 갈 수 없음
     const po = Recur.isRepeating(p) && Recur.instance ? Recur.instance(p, s.date) : p;
     const hmOf = x => this.isTrip(x.mode) ? (x.trip && x.trip.departTime) : x.arriveBy;
-    const pEnd = this.isTrip(po.mode) ? (po.trip && (po.trip.arriveTime || po.trip.departTime)) : (this.endHM(po) || po.arriveBy);   // 12/03: 머무는 시간까지 있다가 출발
+    // 12/03: 머무는 시간까지 있다가 출발 — 단, 직접 넣은 끝나는 시간·직접 고른 머무는 시간·골프만.
+    // 안 고른 기본값(1시간·모임 2시간·출근 9시간)으로는 끊지 않음: 18:00 유치원 픽업 → 18:30 저녁처럼 잠깐 들르는 일정이
+    // '앞 일정보다 먼저 시작해서 이어서 갈 수 없어요'로 끊기던 문제 (12-04 점검 M23)
+    const pEnd = this.isTrip(po.mode) ? (po.trip && (po.trip.arriveTime || po.trip.departTime)) : (this.explicitEndHM(po) || po.arriveBy);
     const myStart = hmOf(s);
-    if (pEnd && myStart && /^\d\d:\d\d$/.test(pEnd) && /^\d\d:\d\d$/.test(myStart) && pEnd > myStart && !(hmOf(po) && pEnd < hmOf(po))) return { chained: false, broken: true, why: 'order' };
-    // 앞 일정이 끝나는 시각 (끝나는 시간을 넣었을 때만): 그보다 먼저 출발할 수는 없음
+    if (pEnd && myStart && /^\d\d:\d\d$/.test(pEnd) && /^\d\d:\d\d$/.test(myStart) && pEnd > myStart && !(hmOf(po) && pEnd < hmOf(po)))
+      return { chained: false, broken: true, why: hmOf(po) && hmOf(po) < myStart ? 'overlap' : 'order', prevEnd: pEnd };
+    // 앞 일정이 끝나는 시각 (끝나는 시간·머무는 시간을 정했을 때): 그보다 먼저 출발할 수는 없음.
+    // 정하지 않았으면 적어도 앞 일정 시각(도착)보다 먼저 그곳에서 출발할 수는 없음 (12-04 점검 M23: 18:00 픽업인데 17:57 '유치원에서 출발')
     let prevEndAt = null;
-    const hasEnd = this.isTrip(po.mode) ? !!(po.trip && po.trip.arriveTime) : !!po.endBy;
+    const hasEnd = this.isTrip(po.mode) ? !!(po.trip && po.trip.arriveTime) : !!this.explicitEndHM(po);
     if (hasEnd && pEnd && /^\d\d:\d\d$/.test(pEnd)) {
       prevEndAt = this.at(s.date, pEnd);
       if (hmOf(po) && pEnd < hmOf(po)) prevEndAt = this.addMin(prevEndAt, 24 * 60); // 자정 넘겨 끝남
-    }
+    } else if (!this.isTrip(po.mode) && /^\d\d:\d\d$/.test(po.arriveBy || '')) prevEndAt = this.at(s.date, po.arriveBy);
     return { chained: true, broken: false, prevEndAt };
   },
 
@@ -347,7 +359,7 @@ const Planner = {
   },
 
   compute(s) {
-    const { chained, broken, why, prevEndAt: pe } = this.chainState(s);
+    const { chained, broken, why, prevEnd, prevEndAt: pe } = this.chainState(s);
     // 앞 일정에서 이어서 가면 앞 일정이 끝나기 전에는 나갈 수 없음 (끝나는 시간을 아는 경우)
     const prevEndAt = chained && !s.startNow && pe && !isNaN(pe) ? pe : null;
     let heldByPrev = false, lateMin = 0, missTrip = false;
@@ -535,6 +547,8 @@ const Planner = {
     if (heldByPrev && lateMin > 0 && !invalid) warnings.unshift(this.chainLateLine(out, s) + (this.isTrip(s.mode) ? '. 더 늦은 편을 확인해 보세요.' : '. 미리 연락해 두세요.'));
     if (broken) warnings.unshift(why === 'order'
       ? `앞 일정보다 먼저 시작해서 이어서 갈 수 없어요. 일정을 수정해 출발지를 집으로 바꿔 주세요. (기상 알람은 다시 켰어요)`
+      : why === 'overlap'
+      ? `앞 일정이 ${prevEnd}에 끝나서 이 일정과 겹쳐요. 앞 일정의 머무는 시간·끝나는 시간을 줄이거나 출발지를 바꿔 주세요. (기상 알람은 다시 켰어요)`
       : `앞 일정이 이 날 없어져서 ${(s.origin && s.origin.name) || '출발지'}에서 따로 출발하는 것으로 계산했어요. 출발지를 확인해 주세요.`);
     return out;
   },
