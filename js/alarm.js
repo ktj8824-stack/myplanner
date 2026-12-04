@@ -45,6 +45,7 @@ const Alarm = {
     // 앱을 열 때마다: 백그라운드 실시간 값 가져오기 → 출발 임박 일정 재계산 → 알람 다시 맞춤
     await Live.onOpen();
     this.consumeOpen();
+    this.checkArrived();
     // 어림값으로 저장된 경로가 있으면 실제 경로로 (기다리지 않음)
     setTimeout(() => Routes.healEstimates().then(ch => { if (ch && App.current === 'home') Home.render(); }).catch(() => {}), 3000);
     // 앱이 켜져 있는 중에 문자 앱에서 공유로 들어온 경우
@@ -54,6 +55,7 @@ const Alarm = {
       if (document.hidden) return;
       Live.onOpen();
       this.consumeOpen();
+      this.checkArrived();
     });
   },
 
@@ -136,8 +138,9 @@ const Alarm = {
     const list = [];
     const from = Recur.shift(U.today(), -1);
     const to = Recur.shift(U.today(), days + 1);
+    const arrived = this.arrivedMap();
     Recur.between(State.schedules, from, to).forEach(s => {
-      if (s.alarmOff) return;
+      if (s.alarmOff || arrived[s.occId || s.id] > now) return; // 이미 도착한 일정은 남은 알림 없음
       try {
         const plan = Planner.compute(s);
         Planner.alarms(s, plan).forEach(a => { if (a.at.getTime() < limit) list.push({ ...a, s, plan, sid: s.occId || s.id }); });
@@ -194,6 +197,61 @@ const Alarm = {
     return out;
   },
 
+  /* ---------- 도착하면 알림 끄기 (12/04) ---------- */
+  arriveOn() { return State.settings.arriveQuiet !== false; },
+  /** 일정별 '도착' 구역 → 폰(ArriveCheck)이 알림 직전 위치와 비교 */
+  arriveZones(list) {
+    const seen = new Set(), out = [];
+    list.forEach(a => {
+      if (seen.has(a.sid)) return;
+      seen.add(a.sid);
+      const z = Planner.arriveZone(a.s, a.plan);
+      if (z) out.push({ sid: a.sid, title: a.s.title, place: (Planner.goTo(a.s) || a.s.dest || {}).name || '', ...z });
+    });
+    return out;
+  },
+  arrivedMap() {
+    try { return JSON.parse(localStorage.getItem('mp_arrived') || '{}') || {}; } catch (e) { return {}; }
+  },
+  markArrived(sid, until) {
+    const m = this.arrivedMap(), now = Date.now();
+    Object.keys(m).forEach(k => { if (!(m[k] > now)) delete m[k]; });
+    m[sid] = until;
+    try { localStorage.setItem('mp_arrived', JSON.stringify(m)); } catch (e) {}
+  },
+  /** 이미 허락된 위치 권한으로만 현재 위치 { lat, lng, acc } (묻지 않음, 실패하면 null) */
+  async quietPosition() {
+    const G = this.isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+    try {
+      if (G) {
+        const p = await G.checkPermissions();
+        if (p.location !== 'granted' && p.coarseLocation !== 'granted') return null;
+        const pos = await G.getCurrentPosition({ enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
+        return { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
+      }
+      if (!navigator.geolocation || !navigator.permissions) return null;
+      if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return null;
+      const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 }));
+      return { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
+    } catch (e) { return null; }
+  },
+  /** 앱을 열 때: 지금 도착 구역 안의 일정이면 남은 알림을 지움 (아이폰·웹은 이것뿐, 안드로이드는 폰이 알림 직전에도 확인) */
+  async checkArrived() {
+    if (!this.arriveOn() || this._arriveBusy) return;
+    const now = Date.now(), arrived = this.arrivedMap();
+    const zones = this.arriveZones(this.collect(1)).filter(z => now >= z.from && now <= z.until && !(arrived[z.sid] > now));
+    if (!zones.length) return;
+    this._arriveBusy = true;
+    try {
+      const loc = await this.quietPosition();
+      const hit = loc && zones.filter(z => Planner.inZone(z, loc));
+      if (!hit || !hit.length) return;
+      hit.forEach(z => this.markArrived(z.sid, z.until));
+      await this.rescheduleAll();
+      U.toast(`📍 ${hit[0].place || '목적지'}에 도착해서 남은 알림을 껐어요`);
+    } finally { this._arriveBusy = false; }
+  },
+
   /** 홈 화면 위젯에 보여 줄 다음 일정 5개 */
   widgetItems() {
     return State.upcoming(this.NATIVE_DAYS).slice(0, 5).map(({ s, plan }) => {
@@ -222,6 +280,7 @@ const Alarm = {
           }),
           rechecks: this.rechecks(list),
           widget: this.widgetItems(),
+          arrive: this.arriveOn() ? this.arriveZones(list) : [],   // 폰이 알림 직전 위치를 보고 도착했으면 조용히
           // 폰이 백그라운드에서 티맵을 부를 방법: 서버 함수(권장) 또는 키
           tmapKey: Routes.proxy() ? '' : Routes.key('TMAP_APP_KEY'),
           proxyUrl: Routes.proxy() ? Routes.proxy().url : '',

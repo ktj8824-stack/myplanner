@@ -33,3 +33,27 @@ console.log('알람 점검 테스트 완료');
   assert.strictEqual(Alarm.prepSuggest([real(58), real(62), real(60), real(57), real(61)], 60), null);
   console.log('✓ 준비 시간 제안: 실제로 나간 시각 기준');
 }
+// 도착하면 알림 끄기 (12/04): 구역 만들기 · 안에 있는지
+{
+  global.U = { hm: d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
+  const Planner = require('../js/planner.js');
+  const home = { name: '집', lat: 37.5000, lng: 127.0300 }, club = { name: '레이크골프장', lat: 37.3000, lng: 127.3000 };
+  const plan = { departAt: new Date('2030-03-04T05:00:00'), arriveAt: new Date('2030-03-04T06:20:00'), items: [] };
+  const golf = { title: '라운딩', kind: '골프', golf: { teeOff: '07:00' }, mode: 'car', origin: home, dest: club };
+  const z = Planner.arriveZone(golf, plan);
+  assert.ok(z && z.r === 1000, '골프장은 넓게 1km');
+  assert.strictEqual(z.from, plan.departAt.getTime() - 90 * 60000);
+  const at = new Date('2030-03-04T04:40:00').getTime();
+  assert.ok(Planner.inZone(z, { lat: 37.3030, lng: 127.3020, acc: 30 }, at));          // 주차장(약 400m)
+  assert.ok(!Planner.inZone(z, { lat: 37.3030, lng: 127.3020, acc: 1500 }, at));       // 위치가 부정확 → 울림
+  assert.ok(!Planner.inZone(z, { lat: home.lat, lng: home.lng, acc: 10 }, at));       // 집 → 울림
+  assert.ok(!Planner.inZone(z, { lat: 37.3, lng: 127.3, acc: 10 }, new Date('2030-03-03T21:00:00').getTime())); // 전날 밤엔 상관없음
+  // 집 바로 옆(1km 안) 목적지는 '도착'으로 착각할 수 있어 끔
+  assert.strictEqual(Planner.arriveZone({ ...golf, kind: '', golf: null, dest: { lat: 37.5050, lng: 127.0320 } }, plan), null);
+  // 출발지 좌표 없으면 끔
+  assert.strictEqual(Planner.arriveZone({ ...golf, origin: { name: '집' } }, plan), null);
+  // 일반 일정은 반경 600m까지
+  const z2 = Planner.arriveZone({ ...golf, kind: '병원', golf: null }, plan);
+  assert.strictEqual(z2.r, 600);
+  console.log('✓ 도착하면 알림 끄기 구역');
+}

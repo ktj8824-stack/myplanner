@@ -620,6 +620,46 @@ const Planner = {
   wakeWord(plan) { return this.isDayPrep(plan) ? '준비' : '기상'; },
 
   /** 알람 목록 (기상, 출발 10분 전, 출발, 전날 밤 안내) */
+  /** 두 곳 사이 직선거리(m). 좌표가 없으면 null */
+  distM(a, b) {
+    const ok = p => p && isFinite(+p.lat) && isFinite(+p.lng) && (+p.lat || +p.lng);
+    if (!ok(a) || !ok(b)) return null;
+    const R = 6371000, rad = x => x * Math.PI / 180;
+    const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  },
+  /**
+   * '이미 도착했으면 알림 끄기' 구역 (12/04 — 골프장에 먼저 도착했는데 출발 알림이 울림)
+   * 폰이 알림 직전에 위치를 보고, 이 구역 안이면 그 일정의 남은 알림을 울리지 않음.
+   *  - 목적지(골프 '라운딩 전 식사' 식당 포함) · 기차·비행기는 타는 역·공항
+   *  - 출발지와 1km도 안 떨어진 일정은 끔: 집에서 기다리는데 '도착'으로 착각하면 안 됨
+   *  - 반경: 거리의 30% (골프장 400m~1km — 주차장·클럽하우스가 넓음, 그 밖 200~600m)
+   *  - 시간: 출발 90분 전 ~ 도착 3시간 뒤 (전날 같은 곳에 있었다고 다음 날 알람이 꺼지지 않게)
+   * @returns { pts:[{lat,lng}], r, from, until } | null
+   */
+  arriveZone(s, plan) {
+    if (!s || !plan || plan.invalid || !s.origin) return null;
+    const pts = [];
+    const add = p => { if (this.distM(p, p) !== null && !pts.some(q => this.distM(q, p) < 50)) pts.push({ lat: +p.lat, lng: +p.lng }); };
+    if (this.isTrip(s.mode)) add(s.trip && s.trip.departStation);
+    else { add(this.goTo(s)); add(s.dest); }
+    if (!pts.length || this.distM(s.origin, s.origin) === null) return null;
+    const near = Math.min(...pts.map(p => this.distM(s.origin, p)));
+    if (near < 1000) return null;
+    const golf = this.isGolf(s);
+    const r = Math.round(Math.min(golf ? 1000 : 600, Math.max(golf ? 400 : 200, near * 0.3)));
+    const end = this.isTrip(s.mode) ? (plan.items.find(i => i.kind === 'board') || {}).at || plan.arriveAt : plan.arriveAt;
+    return { pts, r, from: plan.departAt.getTime() - 90 * 60000, until: new Date(end).getTime() + 3 * 3600000 };
+  },
+  /** 위치 loc({lat,lng,acc})가 구역 안인지 (네이티브 ArriveCheck.inside와 같은 규칙) */
+  inZone(zone, loc, now = Date.now()) {
+    if (!zone || !loc || now < zone.from || now > zone.until) return false;
+    const acc = isFinite(+loc.acc) ? +loc.acc : Infinity;
+    if (acc > zone.r) return false;   // 위치가 부정확하면 끄지 않음 (울리는 쪽이 안전)
+    return zone.pts.some(p => this.distM(p, loc) <= zone.r);
+  },
+
   alarms(s, plan) {
     const out = [];
     if (plan.invalid) return out;

@@ -22,12 +22,12 @@ import org.json.JSONObject;
 
 /**
  * JS의 window.Capacitor.Plugins.MyAlarm
- *  - setPlan({ alarms, rechecks, tmapKey | proxyUrl+proxyKey })  최대 45일치 계획 전달 → 앞으로 3일치 예약, 이후 자동 보충
+ *  - setPlan({ alarms, rechecks, arrive, tmapKey | proxyUrl+proxyKey })  최대 45일치 계획 전달 → 앞으로 3일치 예약, 이후 자동 보충
  *  - getLive() → { live: { occId: { travelMin, checkedAt, prevMin } } }  백그라운드 실시간 값 (가져가면 비움)
  *  - snooze({ id, at, title, body, scheduleId })
- *  - status() → { exact, fullScreen, notifications, battery, scheduled, planned, alarmVolume, alarmVolumeMax, alarmChannel }
+ *  - status() → { exact, fullScreen, notifications, battery, scheduled, planned, alarmVolume, alarmVolumeMax, alarmChannel, location, bgLocation }
  *  - testAlarm({ seconds }) → 실제 전체 화면 알람을 n초 뒤에 울려 봄 (화면을 끄고 기다려 보기)
- *  - openSettings({ which: 'exact' | 'fullscreen' | 'notifications' | 'battery' })
+ *  - openSettings({ which: 'exact' | 'fullscreen' | 'notifications' | 'battery' | 'location' })
  *  - consumeOpen() → { scheduleId, sharedText }  ·  'shared' 이벤트: 문자 앱에서 공유로 들어옴
  *  - (이전) consumeOpen() → { scheduleId }  알람 화면 '일정 보기'·알림을 눌러 앱이 열렸으면 그 일정
  */
@@ -78,6 +78,8 @@ public class MyAlarmPlugin extends Plugin {
             plan.put("rechecks", rechecks == null ? new JSONArray() : rechecks);
             plan.put("tmapKey", call.getString("tmapKey", ""));
             plan.put("proxyUrl", call.getString("proxyUrl", ""));
+            JSONArray arrive = call.getArray("arrive");
+            plan.put("arrive", arrive == null ? new JSONArray() : arrive); // 도착하면 알림 끄기 구역 (ArriveCheck)
             JSONArray widget = call.getArray("widget");
             plan.put("widget", widget == null ? new JSONArray() : widget);
             plan.put("proxyKey", call.getString("proxyKey", ""));
@@ -169,6 +171,9 @@ public class MyAlarmPlugin extends Plugin {
             channelOn = ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
         }
         r.put("alarmChannel", channelOn);
+        // 도착하면 알림 끄기: 위치 권한 (location = 앱 사용 중, bgLocation = 항상 허용)
+        r.put("location", ArriveCheck.foregroundGranted(ctx));
+        r.put("bgLocation", ArriveCheck.canLocate(ctx));
         JSONArray planned = PlanStore.load(ctx).optJSONArray("alarms");
         r.put("planned", planned == null ? 0 : planned.length());
         call.resolve(r);
@@ -184,6 +189,9 @@ public class MyAlarmPlugin extends Plugin {
             i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
         } else if ("fullscreen".equals(which) && Build.VERSION.SDK_INT >= 34) {
             i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
+        } else if ("location".equals(which)) {
+            // 위치 권한은 앱 정보 > 권한 > 위치에서 '항상 허용' (안드로이드 11+는 앱 안에서 바로 고를 수 없음)
+            i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
         } else if ("battery".equals(which)) {
             // 배터리 최적화 목록 화면 (바로 바꾸는 창은 플레이 정책상 쓰지 않음)
             i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
