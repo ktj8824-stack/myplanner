@@ -82,6 +82,40 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "올리기 끝 — App Store Connect → TestFlight 에서 10~30분 뒤 빌드가 보여요"
+      - name: 개발용 인증서 정리 (빌드마다 1개씩 쌓여 한도에 차는 것 방지)
+        # GitHub 빌드가 만든 'Created via API' 개발용 인증서 중 30분~30일 전에 만든 것만 지움
+        #  - 배포용(Distribution)·Xcode Cloud·맥북 인증서는 건드리지 않음 · 실패해도 업로드 결과에는 영향 없음
+        if: always()
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          K="$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          test -f "$K" || { echo "키 파일 없음 — 건너뜀"; exit 0; }
+          node -e '
+            const c=require("crypto"),fs=require("fs");
+            const b=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+            const key=c.createPrivateKey(fs.readFileSync(process.argv[1]));
+            const now=Math.floor(Date.now()/1000);
+            const h=b({alg:"ES256",kid:process.env.ASC_KEY_ID.trim(),typ:"JWT"});
+            const p=b({iss:process.env.ASC_ISSUER_ID.trim(),iat:now,exp:now+600,aud:"appstoreconnect-v1"});
+            const H={Authorization:"Bearer "+h+"."+p+"."+c.sign("sha256",Buffer.from(h+"."+p),{key,dsaEncoding:"ieee-p1363"}).toString("base64url")};
+            const API="https://api.appstoreconnect.apple.com/v1/certificates";
+            (async()=>{
+              const r=await fetch(API+"?limit=200",{headers:H}); const j=await r.json().catch(()=>({}));
+              if(r.status!==200){ console.log("인증서 목록을 못 읽음:", r.status); return; }
+              const YEAR=365*24*3600e3, t=Date.now();
+              // 개발용 인증서 만료일 = 만든 날 + 1년 → 30분 이상 30일 이내 전에 만든 것만
+              const old=(j.data||[]).filter(x=>{ const a=x.attributes||{};
+                const exp=new Date(a.expirationDate).getTime();
+                return ["DEVELOPMENT","IOS_DEVELOPMENT"].includes(a.certificateType)
+                  && /Created via API/.test((a.displayName||"")+" "+(a.name||""))
+                  && exp < t+YEAR-30*60e3 && exp > t+YEAR-30*24*3600e3; });
+              console.log("지울 개발용 인증서:", old.length, "개");
+              for(const x of old){ const d=await fetch(API+"/"+x.id,{method:"DELETE",headers:H}); console.log(" -", x.attributes.expirationDate, d.status===204?"지움":"실패 "+d.status); }
+            })();
+          ' "$K"
       - name: 키 지우기
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
