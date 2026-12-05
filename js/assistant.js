@@ -659,7 +659,7 @@ const Briefing = {
       const wake = !isToday && n === 0 ? ` ${this.ampm(U.hm(plan.wakeAt))}에 깨워 드릴게요.` : '';
       const wx = plan.weather ? ` ${plan.weather.label}가 있으니 ${plan.weather.tip}.` : '';
       const live = plan.live ? ` 지금 교통 상황을 반영했어요.` : '';
-      return `${n === 0 ? '' : '그다음 '}${what}${Planner.isTrip(s.mode) ? '' : (s.dest ? ', ' + s.dest.name : '')}. ${go}.${wake}${wx}${live}`;
+      return `${n === 0 ? '' : '그다음 '}${what}${Planner.isTrip(s.mode) ? '' : (s.dest && !U.hasPlace(s.title, s.dest.name) ? ', ' + s.dest.name : '')}. ${go}.${wake}${wx}${live}`;
     });
     const hello = isToday ? (new Date().getHours() < 11 ? '좋은 아침이에요. ' : '') : '';
     return `${hello}${when} 일정은 ${list.length}개예요. ${parts.join(' ')}`.replace(/\s+/g, ' ').trim();

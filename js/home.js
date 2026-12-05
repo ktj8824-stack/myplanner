@@ -106,7 +106,7 @@ const Home = {
     const far = dday > Alarm.HORIZON_DAYS;
     const rel = far ? U.dateLabel(s.date) : (U.dateLabel(s.date).split(' · ')[1] || U.dateLabel(s.date).split(' · ')[0]);
     const wakePrev = U.hmRel(plan.wakeAt, s.date).startsWith('전날');
-    const route = trip ? s.accessRoute : (plan.live ? null : s.route);
+    const route = plan.live ? null : (plan.route || (trip ? s.accessRoute : s.route));   // 일정 화면과 같은 숫자 (12/05 실사용 점검: 홈 1시간 6분 · 일정 화면 1시간 10분)
     const info = [];
     if (plan.weather) info.push(`${Icons.svg(Icons.EMOJI[plan.weather.icon] || Icons.EMOJI[String(plan.weather.icon).replace(/\uFE0F/g, '')] || '') || plan.weather.icon} ${U.esc(plan.weather.label)}${plan.weather.extraMin ? ' +' + plan.weather.extraMin + '분' : ''}`);
     const lv = plan.live ? Planner.liveFor(s) : null;
@@ -220,13 +220,20 @@ const Home = {
       </div>`;
   },
 
+  /** '14:30 약속 · 14:00 도착' — 약속 시각과 실제 도착(여유만큼 일찍)이 다르면 둘 다. 예전엔 약속 시각에 '도착'을 붙여
+   *  병원 14:30 진료가 '14:30 도착'으로 보였어요 (12/05 실사용 점검) */
+  whenLabel(s, plan) {
+    const arr = plan && plan.arriveAt ? U.hm(plan.arriveAt) : '';
+    return arr && arr !== s.arriveBy ? `${U.esc(s.arriveBy)} 약속 · ${arr} 도착` : `${U.esc(s.arriveBy)} 도착`;
+  },
+
   row(s, plan) {
     plan = plan || Planner.compute(s);
     const m = Planner.MODES[s.mode];
     const trip = Planner.isTrip(s.mode);
     const lb = U.dateLabel(s.date);
     const day = s.date === U.today() ? '오늘' : (lb.split(' · ')[1] || lb.replace(/^(\d+)월 (\d+)일/, '$1/$2'));
-    const timeLabel = trip ? `${s.trip.number ? U.esc(s.trip.number) + ' ' : ''}${s.trip.departTime} 탑승` : `${s.arriveBy} 도착`;
+    const timeLabel = trip ? `${s.trip.number ? U.esc(s.trip.number) + ' ' : ''}${s.trip.departTime} 탑승` : Home.whenLabel(s, plan);
     const extra = Recur.isRepeating(s) ? ' · ' + U.esc(Recur.label(s)).replace(/ · .*/, '') : '';
     return `
       <button class="row" onclick="App.navigate('timeline',{id:'${s.occId || s.id}'})">
@@ -398,7 +405,7 @@ const CalendarView = {
         const trip = Planner.isTrip(s.mode);
         return `<button class="wk-ev" onclick="App.navigate('timeline',{id:'${s.occId || s.id}'})">
           <span class="wk-t"><b>${U.hm(plan.chained ? plan.departAt : plan.wakeAt)}</b><small>${plan.chained ? '출발' : Planner.wakeWord(plan)}</small></span>
-          <span class="wk-m"><b>${U.esc(s.title)}</b><small>${trip ? `${U.esc(s.trip.departTime)} 탑승` : `${U.esc(s.arriveBy)} 도착`}${s.endBy && !trip ? ` · ${U.esc(s.endBy)} 끝` : ''}${plan.homeAt ? ` · ${U.hm(plan.homeAt)} 집` : ''}</small></span>
+          <span class="wk-m"><b>${U.esc(s.title)}</b><small>${trip ? `${U.esc(s.trip.departTime)} 탑승` : Home.whenLabel(s, plan)}${s.endBy && !trip ? ` · ${U.esc(s.endBy)} 끝` : ''}${plan.homeAt ? ` · ${U.hm(plan.homeAt)} 집` : ''}</small></span>
           ${U.modeIcon(s.mode, 'wk-ic 3d')}
         </button>`;
       }).join('');
