@@ -153,7 +153,33 @@ const Home = {
       goTxt = Ico('alarm') + (trip
         ? ` 지금 나가면 ${s.mode === 'flight' ? '공항' : '역'} ${U.hm(ln.at)} 도착${ln.lateMin > 0 ? ` · ${U.esc(s.trip.departTime)} ${m.label}를 놓칠 수 있어요` : ''}`
         : ` 지금 나가면 ${U.hm(ln.at)} 도착${ln.lateMin > 0 ? ` · ${U.durLabel(ln.lateMin)} 늦어요` : ''}`);
+    } else if (left >= 24 * 60) {
+      // 실사용 2차 ④: 하루 넘게 남으면 '기상까지 82시간 3분' 대신 '월요일 07:03 기상'
+      const at = wakePassed ? plan.departAt : plan.wakeAt;
+      goTxt = Ico('alarm') + ` ${'일월화수목금토'[at.getDay()]}요일 ${U.hm(at)} ${wakePassed ? '출발' : Planner.wakeWord(plan)}` + (noWake && !Planner.isTrip(s.mode) ? ' · 기상 알람 없음' : '');
     } else goTxt = Ico('alarm') + ' ' + (wakePassed ? '출발까지 ' : Planner.wakeWord(plan) + '까지 ') + U.durLabel(left) + (noWake && !Planner.isTrip(s.mode) ? ' · 기상 알람 없음' : '');
+    // 실사용 2차 ④: 반복 일정이 공휴일 · 건너뛰는 날이라 쉬면 '내일(25일)은 크리스마스라 알람이 쉬어요'
+    let restLine = '';
+    try {
+      const base = s.baseId ? State.get(s.baseId) : null;
+      if (base && Recur.isRepeating(base)) {
+        const raw = { ...base, repeat: { ...base.repeat, skipHolidays: false } };
+        for (let n = 0; n <= 3; n++) {
+          const ymd = U.ymd(new Date(Planner.at(U.today(), '12:00').getTime() + n * 86400000));
+          if (ymd >= s.date) break;
+          if (n === 0 && Recur.occursOn(raw, ymd, true) && Planner.at(ymd, base.arriveBy || '23:59').getTime() < now) continue;
+          if (Recur.occursOn(raw, ymd, true) && !Recur.occursOn(base, ymd)) {
+            const d = Planner.at(ymd, '12:00');
+            const when = n === 0 ? '오늘' : n === 1 ? `내일(${d.getDate()}일)` : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
+            const hn = Recur.holiday(ymd); const bc = hn ? (hn.charCodeAt(hn.length - 1) - 0xAC00) % 28 : 0;
+            const why = hn ? `${hn}${bc > 0 ? '이라' : '라'}` : '건너뛰는 날이라';
+            restLine = `${when}은 ${why} ${U.esc(base.title)} 알람이 쉬어요`;
+            break;
+          }
+        }
+      }
+    } catch (e) { restLine = ''; }
+    if (restLine) notes.unshift(`${Ico('calendar')} ${restLine}`);
     // 비·눈 예보인 반복 일정: 그날만 10분 일찍 (출발 전, 아직 안 눌렀을 때만)
     const rainChip = !far && !moving && !during && Recur.isRepeating(s) && s.isOccurrence && !s.rainEarly && typeof Weather !== 'undefined' && Weather.isWet(plan);
     // 12/05: 큰 카드 어디를 눌러도 타임라인으로 (안쪽 버튼은 각자 동작)
