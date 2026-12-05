@@ -546,7 +546,8 @@ const Register = {
     let plan;
     try { plan = Planner.compute(c); } catch (e) { return ''; }
     if (!plan || plan.invalid || !plan.departAt || !plan.arriveAt) return '';
-    const min = Math.max(0, Math.round((plan.arriveAt - plan.departAt) / 60000));
+    // 12/05: 괄호 안은 홈·타임라인과 같은 '이동 시간'(경로 시간)으로 — 주차·여유까지 더한 값이면 숫자가 달라 보임
+    const min = Number(c.route.travelMin) > 0 ? Math.round(Number(c.route.travelMin)) : Math.max(0, Math.round((plan.arriveAt - plan.departAt) / 60000));
     const mode = (Planner.MODES[d.mode] || {}).label || '';
     const wake = !plan.chained && !(d.alarm && d.alarm.wake === false) && +d.prepMin > 0 && plan.wakeAt < plan.departAt;
     return `${wake ? `<b>${Planner.wakeWord(plan)} ${U.hm(plan.wakeAt)}</b> · ` : ''}출발 ${U.hm(plan.departAt)} · ${U.hm(plan.arriveAt)} 도착${mode ? ` <span>(${U.esc(mode)} ${min}분)</span>` : ''}`;

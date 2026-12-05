@@ -156,8 +156,9 @@ const Home = {
     } else goTxt = Ico('alarm') + ' ' + (wakePassed ? '출발까지 ' : Planner.wakeWord(plan) + '까지 ') + U.durLabel(left) + (noWake && !Planner.isTrip(s.mode) ? ' · 기상 알람 없음' : '');
     // 비·눈 예보인 반복 일정: 그날만 10분 일찍 (출발 전, 아직 안 눌렀을 때만)
     const rainChip = !far && !moving && !during && Recur.isRepeating(s) && s.isOccurrence && !s.rainEarly && typeof Weather !== 'undefined' && Weather.isWet(plan);
+    // 12/05: 큰 카드 어디를 눌러도 타임라인으로 (안쪽 버튼은 각자 동작)
     return `
-      <div class="card next">
+      <div class="card next tap" onclick="if (!event.target.closest('button,a,input')) App.navigate('timeline',{id:'${s.occId || s.id}'})">
         <div class="lb"><span>${during ? '지금 일정' : '다음 일정'} · ${U.esc(rel)}</span><span>${U.modeIcon(s.mode)} ${m.label}</span></div>
         <div class="tt">${U.esc(s.title)}</div>
         <div class="tri">
@@ -165,7 +166,7 @@ const Home = {
           <div><small>시작</small><b>${s.arriveBy || U.hm(plan.arriveAt)}</b></div>` : noWake && !trip ? `<div class="${moving ? 'dim' : 'on'}"><small>출발</small><b>${U.hm(plan.departAt)}</b></div>
           <div><small>도착</small><b>${U.hm(plan.arriveAt)}</b></div>` : `<div class="${wakePassed ? 'dim' : 'on'}"><small>${Planner.wakeWord(plan)}${wakePrev ? ' · 전날' : ''}</small><b>${U.hm(plan.wakeAt)}</b></div>
           <div class="${moving ? 'dim' : ''}"><small>출발</small><b>${U.hm(plan.departAt)}</b></div>`}
-          ${plan.chained ? `<div><small>끝</small><b>${s.endBy || '--:--'}</b></div>` : `<div><small>${trip ? '탑승' : '약속'}</small><b>${trip ? s.trip.departTime : s.arriveBy}</b></div>`}
+          ${plan.chained ? `<div><small>끝</small><b>${s.endBy || Planner.endHM(s) || '--:--'}</b></div>` : `<div><small>${trip ? '탑승' : '약속'}</small><b>${trip ? s.trip.departTime : s.arriveBy}</b></div>`}
         </div>
         ${info.length ? `<div class="info">${info.map(t => `<span>${t}</span>`).join('')}</div>` : ''}
         ${notes.length ? `<div class="info">${notes.map(t => `<span>${t}</span>`).join('')}</div>` : ''}
