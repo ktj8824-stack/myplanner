@@ -65,6 +65,9 @@ if [ -n "$KAKAO_KEY" ]; then
 fi
 $PB_ -c "Delete :NSLocationWhenInUseUsageDescription" "$PL" 2>/dev/null || true
 $PB_ -c "Add :NSLocationWhenInUseUsageDescription string 지금 있는 곳을 출발지로 쓰려면 위치가 필요해요." "$PL"
+# 마이크: AI 비서 음성 입력 (문구가 없으면 마이크를 쓰는 순간 앱이 꺼짐) — 2026-12-05 스토어 점검
+$PB_ -c "Delete :NSMicrophoneUsageDescription" "$PL" 2>/dev/null || true
+$PB_ -c "Add :NSMicrophoneUsageDescription string AI 비서에게 말로 일정을 알려 줄 때 마이크를 써요." "$PL"
 # 광고(애드몹): 앱 ID · 추적 허용 질문 문구 · 구글 광고 네트워크 (앱 ID가 아직 없으면 구글 시험용 ID)
 ADMOB_IOS=$(node -e "global.window={};eval(require('fs').readFileSync('js/defaults.js','utf8'));process.stdout.write((window.APP_DEFAULTS||{}).ADMOB_APP_ID_IOS||'')")
 [ -z "$ADMOB_IOS" ] && ADMOB_IOS="ca-app-pub-3940256099942544~1458002511"
