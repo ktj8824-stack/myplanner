@@ -373,6 +373,9 @@ const DayView = {
           h += `<div class="dv-gap bad">⚠️ ${U.esc(Planner.chainLateLine(plan, s))}</div>`;
         } else if (x.conflict) {
           h += `<div class="dv-gap bad">⚠️ 앞 일정 ${x.knownEnd ? '끝나기' : '시작하기'} 전에 출발해야 해요${x.canChain ? ' · 앞 일정 장소에서 출발하면 줄어들 수 있어요' : ''}</div>`;
+        } else if (x.knownEnd && x.gapMin < 5) {
+          // 12/05: 앞 일정이 끝나자마자 출발(예: 픽업 10분 → 바로 저녁)이면 '빈 시간 0분' 상자를 띄우지 않음
+          freeShown = true;
         } else if (x.knownEnd) {
           // 빈 시간: 앞 약속이 끝나고 이 약속으로 출발하기 전까지 (이동 시간은 이미 빠짐)
           // 12/04: 빈 시간 카드를 줄 전체 폭으로 키우고, '끼워 넣기'와 '경유지 등록'을 '채우기' 버튼 하나로 합침

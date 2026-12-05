@@ -36,7 +36,7 @@ const Planner = {
   /* ---------- 머무는 시간 (12/03) ----------
      일정마다 '얼마나 있다 나오는지'. 등록할 때 고르면(s.stayMin) 그 시간, 안 고르면 종류 기본값.
      골프는 티오프 기준: 라운딩 5시간 (+ 라운딩 후 식사 1시간). 약속(도착)은 티오프 1시간 전, 라운딩 전 식사면 2시간 전 */
-  KIND_STAY: { 출근: 540, 모임: 120 },
+  KIND_STAY: { 출근: 540, 모임: 120, 픽업: 10 }, // 12/05: 유치원·어린이집 픽업·마중은 잠깐 들렀다 나옴 → 10분
   DEFAULT_STAY: 60,
   GOLF_ROUND_MIN: 300, GOLF_MEAL_MIN: 60, GOLF_EARLY_MIN: 60,
   hmAdd(hm, min) {
@@ -90,7 +90,8 @@ const Planner = {
   explicitEndHM(s) {
     if (!s || this.isTrip(s.mode)) return '';
     if (s.endBy && /^\d\d:\d\d$/.test(s.endBy)) return s.endBy;
-    if (this.isGolf(s) || Number(s.stayMin) > 0) return this.endHM(s);
+    // 픽업 종류는 기본값(10분)도 실제에 가까워서 '아는 끝 시간'으로 봄 (12/05) — 그래야 화면의 '18:10까지'와 출발 18:10이 맞음
+    if (this.isGolf(s) || Number(s.stayMin) > 0 || s.kind === '픽업') return this.endHM(s);
     return '';
   },
   /** 머무는 시간(분): 고른 값 → 종류 기본값 → 1시간 */
