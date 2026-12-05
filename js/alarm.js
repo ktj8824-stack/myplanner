@@ -378,7 +378,7 @@ const Alarm = {
           <div class="wa-msg">나갈 시간이에요</div>
         </div>
         <div class="wa-card">
-          <div class="wa-title">${U.esc(s.title || '일정')}${place ? ' · ' + U.esc(place) : ''}</div>
+          <div class="wa-title">${U.esc(s.title || '일정')}${place && !U.hasPlace(s.title, place) ? ' · ' + U.esc(place) : ''}</div>
           <div class="wa-go${late ? ' late' : ''}">${go}</div>
           ${lines.join('')}
         </div>
@@ -417,7 +417,7 @@ const Alarm = {
     }
     const left = this.SNOOZE_MAX - this.snoozeCount(id);
     const next = Planner.alarms(s, plan).find(a => (a.key === 'pre' || a.key === 'depart') && a.at > now);
-    const foot = [left > 0 ? `다시 울림까지 ${left}번 남았어요` : '다시 울림을 모두 썼어요',
+    const foot = [left > 0 ? `다시 울림 ${left}번 남았어요` : '다시 울림을 모두 썼어요',
       next ? `${hm(next.at)}에 ${next.key === 'pre' ? '출발 30분 전' : '출발'} 알림` : ''].filter(Boolean).join(' · ');
     return `
       <div class="wa">
@@ -427,7 +427,7 @@ const Alarm = {
           <div class="wa-msg">${Planner.isDayPrep(plan) ? '준비 시작할 시간이에요' : '일어날 시간이에요'}</div>
         </div>
         <div class="wa-card">
-          <div class="wa-title">${U.esc(s.title || '일정')}${place ? ' · ' + U.esc(place) : ''}</div>
+          <div class="wa-title">${U.esc(s.title || '일정')}${place && !U.hasPlace(s.title, place) ? ' · ' + U.esc(place) : ''}</div>
           <div class="wa-go">${go}</div>
           ${lines.join('')}
         </div>

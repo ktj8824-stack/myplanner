@@ -168,6 +168,12 @@ const U = {
   },
   MODE_ICON: { transit: 'bus', bus: 'bus', subway: 'subway', car: 'car', taxi: 'taxi', walk: 'walk', train: 'train', flight: 'plane' },
   modeIcon(mode, cls = '') { return U.icon(U.MODE_ICON[mode] || 'bus', cls); },
+  /** 일정 이름에 장소 이름이 이미 들어 있으면 true — '강남파이낸스센터 · 강남파이낸스센터'처럼 두 번 안 쓰려고 (12/05 실사용 점검) */
+  hasPlace(title, place) {
+    const k = v => String(v || '').replace(/\s+/g, '');
+    return !!k(place) && k(title).includes(k(place));
+  },
+
   durLabel(min) {
     min = Math.round(min);
     if (min < 60) return `${min}분`;
