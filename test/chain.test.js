@@ -153,5 +153,22 @@ const mk = (id, title, arriveBy, endBy, dest, extra = {}) => ({ id, title, date:
     assert.ok(Planner.compute(din).warnings.some(w => /19:00에 끝나서/.test(w)));
     console.log('✓ 잠깐 들르는 앞 일정(기본 머무는 시간)에서 이어서 출발 · 직접 고른 머무는 시간이 겹치면 안내');
   }
+  { // 12/05 결정: '픽업' 종류 → 기본 머무는 시간 10분, 끝(18:10)에 맞춰 이어서 출발
+    const pick = mk('pk2', '유치원 픽업', '18:00', '', P.cafe, { kind: '픽업' });
+    const din = mk('dn2', '가족 저녁', '18:30', '', P.gangnam, { origin: { ...P.cafe }, chained: { from: 'pk2' }, prepMin: 0, route: { travelMin: 13, source: 'tmap', steps: [{ type: 'subway', label: '지하철', min: 13 }] } });
+    State.schedules = [pick, din];
+    assert.strictEqual(Planner.stayMin(pick), 10);
+    assert.strictEqual(Planner.endHM(pick), '18:10');
+    assert.strictEqual(Planner.explicitEndHM(pick), '18:10');
+    const st = Planner.chainState(din);
+    assert.strictEqual(st.chained, true);
+    const p = Planner.compute(din);
+    assert.ok(!p.warnings.some(w => /겹쳐|먼저 시작해서/.test(w)), p.warnings.join(' / '));
+    assert.ok(p.departAt >= Planner.at(D, '18:10'), '픽업이 끝나기(18:10) 전에 출발하면 안 됨: ' + p.departAt);
+    // 다른 종류의 기본값(1시간)은 그대로
+    assert.strictEqual(Planner.stayMin({ kind: '약속' }), 60);
+    assert.strictEqual(Planner.explicitEndHM(mk('x', '점심', '12:00', '', P.cafe)), '');
+    console.log('✓ 픽업 종류는 기본 10분 · 끝에 맞춰 이어서 출발');
+  }
   console.log('약속 자동 연결 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });
