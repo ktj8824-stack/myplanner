@@ -1189,3 +1189,4 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .pre-meal .pm-flow { margin-top: 10px; background: #ecfdf3; border-radius: 10px; padding: 9px 10px; font-size: 13px; color: #14532d; line-height: 1.6; }
 .pre-meal .pm-flow.warn { background: #fef2f2; color: #991b1b; }
 .pp-near { color: #16a34a; font-weight: 700; font-size: 12px; }
+.card.next.tap { cursor: pointer; }
