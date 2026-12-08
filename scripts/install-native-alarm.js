@@ -134,6 +134,11 @@ if (!man.includes('.CarConnectReceiver')) {
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".CarClaimReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="kr.jmplanner.CARNAV_CLAIM" />
+            </intent-filter>
+        </receiver>
         <activity
             android:name=".CarNavActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
@@ -144,6 +149,28 @@ if (!man.includes('.CarConnectReceiver')) {
             android:excludeFromRecents="true"
             android:exported="false" />
     </application>`);
+}
+
+// 예전에 설치한 프로젝트에 순서 정하기 받는 곳 추가
+if (man.includes('.CarConnectReceiver') && !man.includes('.CarClaimReceiver')) {
+  man = man.replace('<receiver android:name=".CarConnectReceiver"', `<receiver android:name=".CarClaimReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="kr.jmplanner.CARNAV_CLAIM" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".CarConnectReceiver"`);
+}
+// 다른 JM 플래너 앱에 신호를 보내려면 안드로이드 11+에서 그 앱들이 '보여야' 함
+if (!man.includes('kr.jmplanner.peers')) {
+  man = man.replace('</manifest>', `    <!-- kr.jmplanner.peers: 차에 타면 자동 길안내 순서 정하기 -->
+    <queries>
+        <package android:name="com.myB" />
+        <package android:name="com.roadplanner.manager" />
+        <package android:name="kr.ceoplanner.app" />
+        <package android:name="kr.salesplanner.app" />
+        <package android:name="kr.myplanner.app" />
+    </queries>
+</manifest>`);
 }
 
 // 홈 화면 위젯

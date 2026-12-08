@@ -38,6 +38,15 @@ public final class CarNav {
     static final String EXTRA_LEG = "leg";
     static final long EARLY_MS = 30 * 60_000L, AHEAD_MS = 120 * 60_000L, REPEAT_MS = 10 * 60_000L;
 
+    /* ── 플래너 앱끼리 순서 정하기 (12-08) ──
+       JM 플래너 5개가 한 폰에 같이 있으면 차 연결 때 일정이 있는 앱마다 알림을 띄우려 함.
+       → 일정이 있는 앱은 "내 출발 시각"을 다른 플래너에 알리고 잠깐 기다린 뒤,
+         나보다 출발이 빠른 앱이 있으면 조용히 빠짐. 출발이 가장 빠른 일정 하나만 알림. (같으면 패키지 이름 순)
+       버디·로드·CEO·세일즈플래너도 같은 이름(ACTION_CLAIM)·같은 규칙으로 맞춰 둠. */
+    static final String ACTION_CLAIM = "kr.jmplanner.CARNAV_CLAIM";
+    static final String[] PEERS = { "kr.myplanner.app", "com.myB", "com.roadplanner.manager", "kr.ceoplanner.app", "kr.salesplanner.app" };
+    static final long CLAIM_WAIT_MS = 3000, CLAIM_FRESH_MS = 20_000L;
+
     private CarNav() {}
 
     static SharedPreferences prefs(Context ctx) { return Storage.of(ctx).getSharedPreferences("mp_carnav", Context.MODE_PRIVATE); }
@@ -52,7 +61,56 @@ public final class CarNav {
         JSONObject leg = pick(car.optJSONArray("drives"), now, p.getString("done", ""));
         if (leg == null) return;                                 // 갈 일정이 없으면 조용히
         p.edit().putLong("lastAt", now).apply();
-        show(ctx, car.optString("pref", "tmap"), leg, now);
+        long dep = leg.optLong("dep");
+        claim(ctx, dep);                                         // 다른 플래너에 내 출발 시각 알림
+        try { Thread.sleep(CLAIM_WAIT_MS); } catch (InterruptedException ignored) { }
+        if (outranked(ctx, dep, System.currentTimeMillis())) return;   // 더 급한 일정이 다른 플래너에 있음
+        show(ctx, car.optString("pref", "tmap"), leg, System.currentTimeMillis());
+    }
+
+    static void claim(Context ctx, long dep) {
+        String me = ctx.getPackageName();
+        for (String pkg : PEERS) {
+            if (pkg.equals(me)) continue;
+            Intent i = new Intent(ACTION_CLAIM).setPackage(pkg).putExtra("dep", dep).putExtra("pkg", me).putExtra("at", System.currentTimeMillis());
+            try { ctx.sendBroadcast(i); } catch (Exception ignored) { }
+        }
+    }
+
+    /** 다른 플래너가 알린 출발 시각 저장 (CarClaimReceiver) */
+    static void onClaim(Context ctx, String pkg, long dep, long at) {
+        if (pkg == null || dep <= 0) return;
+        boolean known = false;
+        for (String x : PEERS) if (x.equals(pkg)) known = true;
+        if (!known) return;
+        SharedPreferences p = prefs(ctx);
+        long now = System.currentTimeMillis();
+        JSONArray keep = new JSONArray();
+        try {
+            JSONArray old = new JSONArray(p.getString("claims", "[]"));
+            for (int i = 0; i < old.length(); i++) { JSONObject c = old.optJSONObject(i); if (c != null && now - c.optLong("got") < 60_000L) keep.put(c); }
+            keep.put(new JSONObject().put("pkg", pkg).put("dep", dep).put("got", now));
+        } catch (Exception ignored) { }
+        p.edit().putString("claims", keep.toString()).apply();
+    }
+
+    /** 최근(20초 안)에 나보다 출발이 빠른 일정을 알린 플래너가 있으면 true */
+    static boolean outranked(Context ctx, long myDep, long now) {
+        String me = ctx.getPackageName();
+        try {
+            JSONArray a = new JSONArray(prefs(ctx).getString("claims", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject c = a.optJSONObject(i);
+                if (c == null || now - c.optLong("got") > CLAIM_FRESH_MS) continue;
+                if (beats(c.optLong("dep"), c.optString("pkg"), myDep, me)) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    /** 출발이 더 빠른 쪽이 이김, 같으면 패키지 이름이 앞인 쪽 (모든 플래너가 같은 규칙) */
+    static boolean beats(long dep, String pkg, long myDep, String me) {
+        return dep < myDep || (dep == myDep && pkg.compareTo(me) < 0);
     }
 
     static JSONObject pick(JSONArray drives, long now, String done) {
