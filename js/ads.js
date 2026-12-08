@@ -1,5 +1,6 @@
 /* =========================================
-   MyPlanner — 하단 배너 광고 (버디플래너 방식)
+   MyPlanner — 하단 배너 · 전면 광고 (버디플래너 방식)
+   - 전면 광고: 새 일정을 저장할 때마다 (고칠 때는 안 나옴, 플러스·프리미엄은 없음)
    - 아이폰·안드로이드 앱: 구글 애드몹 배너를 아래 메뉴 바로 위에 띄움
    - 웹: 카카오 애드핏 (광고 단위 ID가 있을 때만)
    - 플러스·프리미엄 회원, 시작·일정 추가·AI 비서·PRO 화면, 알람 화면·아래 시트가 열렸을 때는 숨김
@@ -105,6 +106,7 @@ const Ads = {
           const b = this.bannerId();
           await A.showBanner({ adId: b.id, adSize: 'BANNER', position: 'BOTTOM_CENTER', margin: this.margin(), isTesting: b.testing });
           this.state = 'shown';
+          this.prepareInterstitial();   // 전면 광고도 미리 준비 (새 일정 저장 때 바로 나오게)
           if (!this.wanted()) { await A.hideBanner(); this.state = 'hidden'; } // 준비하는 사이 광고 없는 화면으로 갔으면
         } else if (this.state === 'hidden') { await A.resumeBanner(); this.state = 'shown'; }
       } else if (this.state === 'shown') { await A.hideBanner(); this.state = 'hidden'; }
@@ -144,6 +146,45 @@ const Ads = {
     }
     this._rewarding = false;
     setTimeout(() => this.sync(), 600);
+  },
+
+  /* ---------- 전면 광고 (버디플래너와 같게: 새 일정을 만들 때마다, 일정을 고칠 때는 안 나옴) ---------- */
+  TEST_INTERSTITIAL: { ios: 'ca-app-pub-3940256099942544/4411468910', android: 'ca-app-pub-3940256099942544/1033173712' },
+  interstitialId() {
+    const p = this.platform(), real = this.cfg(p === 'android' ? 'ADMOB_INTERSTITIAL_ANDROID' : 'ADMOB_INTERSTITIAL_IOS');
+    const test = !real || this.cfg('ADS_TEST_MODE') === true;
+    return { id: test ? this.TEST_INTERSTITIAL[p] : real, testing: test };
+  },
+  /** 미리 불러 두기 (보여 준 뒤에도 다음 번을 위해 다시 부름) */
+  async prepareInterstitial() {
+    const A = this.plugin();
+    if (!A || this.isPro() || this._preparingI || this._readyI) return;
+    this._preparingI = true;
+    try {
+      await this.initOnce(A);
+      const r = this.interstitialId();
+      await A.prepareInterstitial({ adId: r.id, isTesting: r.testing });
+      this._readyI = true;
+    } catch (e) { console.warn('[Ads] 전면 준비', e && e.message); }
+    this._preparingI = false;
+  },
+  /** 새 일정 저장 직후 부름. 저장 안내가 먼저 보이도록 잠깐 뒤에 */
+  afterCreate() {
+    if (this.isPro() || !this.plugin()) return;
+    setTimeout(() => this.showInterstitial(), 900);
+  },
+  async showInterstitial() {
+    const A = this.plugin();
+    if (!A || this.isPro()) return;
+    const ring = document.getElementById('ringing');
+    if (ring && ring.classList.contains('show')) return;   // 알람이 울리는 중이면 건너뜀
+    try {
+      if (!this._readyI) await this.prepareInterstitial();
+      if (!this._readyI) return;
+      this._readyI = false;
+      await A.showInterstitial();
+    } catch (e) { console.warn('[Ads] 전면', e && e.message); }
+    setTimeout(() => { this.prepareInterstitial(); this.sync(); }, 600);
   },
 
   /** 플러스·프리미엄이 되면 광고를 아예 지움 */

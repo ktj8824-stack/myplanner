@@ -25,6 +25,8 @@ window.APP_DEFAULTS = {
   ADMOB_APP_ID_IOS: 'ca-app-pub-6195996093323539~1916634085',      // 아이폰 마이플래너 (11/16 등록)
   ADMOB_BANNER_IOS: 'ca-app-pub-6195996093323539/1038666689',       // 아이폰 하단 배너
   ADMOB_BANNER_ANDROID: 'ca-app-pub-6195996093323539/7874402304',   // 마이플래너 하단 배너 (11/15 등록)
+  ADMOB_INTERSTITIAL_IOS: '',       // 아이폰 전면 광고 — 애드몹에서 '전면 광고' 단위를 만들면 넣기. 비어 있으면 구글 테스트 광고
+  ADMOB_INTERSTITIAL_ANDROID: '',   // 안드로이드 전면 광고 — 위와 같음
   ADMOB_REWARD_IOS: 'ca-app-pub-6195996093323539/6099421678',       // 아이폰 포인트 보상형 (서버 확인: myplanner-admob-ssv)
   ADMOB_REWARD_ANDROID: 'ca-app-pub-6195996093323539/4820863555',   // 마이플래너 포인트 보상형 (서버 확인: myplanner-admob-ssv)
   // 웹 광고 — 카카오 애드핏 광고 단위 ID (DAN-…). 비어 있으면 웹에는 광고 없음

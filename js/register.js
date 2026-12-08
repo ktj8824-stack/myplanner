@@ -1015,6 +1015,7 @@ const Register = {
 
   async _save() {
     const d = this.d;
+    const isNew = !this.editing;   // 새 일정일 때만 전면 광고 (버디플래너와 같게)
     this.syncKind();
     d.title = (d.title || '').trim() || (d.dest && d.dest.name) || '일정';
     // 화면 위에서부터 순서대로 확인하고, 빠진 칸으로 내려가 표시 (2026-11-14 점검: 이름부터 묻던 순서)
@@ -1078,6 +1079,8 @@ const Register = {
     if (carFirst) setTimeout(() => AutoNav.carSheet(true), 900);
     // 링크로 받아 저장한 사람(웹)에게: 앱 설치 · 홈 화면에 추가 (버디플래너와 같은 저장 후 창)
     if (fromShare && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) setTimeout(() => Share.offer(d.id), 700);
+    // 새 일정을 만들면 전면 광고 (12/08 · 버디플래너와 같게). 고칠 때·플러스 이상·웹은 없음
+    else if (isNew && typeof Ads !== 'undefined' && Ads.afterCreate) Ads.afterCreate();
   }
 };
 
