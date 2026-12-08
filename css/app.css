@@ -1190,3 +1190,20 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .pre-meal .pm-flow.warn { background: #fef2f2; color: #991b1b; }
 .pp-near { color: #16a34a; font-weight: 700; font-size: 12px; }
 .card.next.tap { cursor: pointer; }
+
+/* 안드로이드: 홈 '차에 타면 자동 길안내' 얇은 스위치 줄 (12-08) */
+.anp.car { display:flex; align-items:center; background:#191F28; border-radius:14px; }
+.anp.car .anp-go { flex:1; min-width:0; padding:7px 4px 7px 10px; background:transparent; border:0; text-align:left; font:inherit; cursor:pointer; }
+.anp.car .anp-ic { width:28px; height:28px; border-radius:8px; }
+.anp.car .anp-t b { font-size:14px; }
+.anp.car .anp-t small.warn { color:#FFB86B; }
+.car-sw { flex:none; position:relative; width:50px; height:30px; margin:0 12px 0 6px; border-radius:15px; border:0; background:#4E5968; cursor:pointer; transition:background .2s; }
+.car-sw i { position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:transform .2s; }
+.car-sw.on { background:var(--blue); }
+.car-sw.on i { transform:translateX(20px); }
+.car-perm { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line, #EEF0F3); }
+.car-perm > span:first-child { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:13px; }
+.car-perm .ok { background:#E7F4EC; color:#1F7A4C; }
+.car-perm .no { background:#FDF1E3; color:#C2410C; }
+.car-perm-t { flex:1; min-width:0; display:flex; flex-direction:column; }
+.car-perm-t small { color:var(--sub, #6B7684); font-size:12.5px; }

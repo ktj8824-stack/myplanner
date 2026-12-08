@@ -1048,6 +1048,8 @@ const Register = {
     const fromShare = !!d._fromShare;
     delete d._fromShare;
     State.upsert(d);
+    // 안드로이드 앱: 첫 자가용 일정이면 '차에 타면 자동 길안내'를 바로 켬 (묻지 않음, 끄기는 홈 스위치 · 12-08)
+    const carFirst = typeof AutoNav !== 'undefined' && AutoNav.carFirstOn ? AutoNav.carFirstOn(d) : false;
     // 저장하자마자 날씨까지 반영해서 알람·안내 시각이 처음부터 맞도록
     await U.quickWeather();
     const list = await Alarm.rescheduleAll();
@@ -1073,6 +1075,7 @@ const Register = {
     // 반복 일정이면 가장 가까운 회차로 이동
     const next = Recur.isRepeating(d) ? State.upcoming().find(x => x.s.baseId === d.id) : null;
     App.navigate('timeline', { id: next ? next.s.occId : d.id });
+    if (carFirst) setTimeout(() => AutoNav.carSheet(true), 900);
     // 링크로 받아 저장한 사람(웹)에게: 앱 설치 · 홈 화면에 추가 (버디플래너와 같은 저장 후 창)
     if (fromShare && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) setTimeout(() => Share.offer(d.id), 700);
   }

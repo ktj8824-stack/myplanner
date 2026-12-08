@@ -42,8 +42,9 @@ const Home = {
         <div id="permNotice"></div>
         ${next ? this.prepTip(next.s) : ''}
         ${!State.settings.home ? `<button class="notice" onclick="App.navigate('settings')">${U.icon('home')} 집 주소를 등록하면 출발지가 자동으로 들어가요</button>` : ''}
-        ${typeof AutoNav !== 'undefined' && AutoNav.promoHtml ? AutoNav.promoHtml() : ''}
+        ${typeof AutoNav !== 'undefined' && AutoNav.promoHtml && !(AutoNav.isAndroidApp && AutoNav.isAndroidApp()) ? AutoNav.promoHtml() : ''}
       </div>
+      ${typeof AutoNav !== 'undefined' && AutoNav.isAndroidApp && AutoNav.isAndroidApp() ? AutoNav.carRowHtml() : ''}
 
       <div class="acts">
         <button class="act" onclick="App.navigate('register')"><span class="ic-box bg-blue"><img src="img/icons/register.png" alt=""></span><b>일정 추가</b><small>도착 시간만 넣으면 끝</small></button>

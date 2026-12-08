@@ -305,6 +305,7 @@ const AutoNav = {
 
   /** 마이 > 차에 타면 자동 길안내 */
   openGuide() {
+    if (this.isAndroidApp()) return this.carSheet(false);
     const isAndroid = /Android/i.test(navigator.userAgent);
     const pref = this.pref();
     const opt = (v, label) => `<button class="${pref === v ? 'on' : ''}" onclick="AutoNav.setPref('${v}', this)">${label}</button>`;
@@ -338,8 +339,146 @@ const AutoNav = {
       <button class="btn ghost" onclick="Sheet.close(); AutoNav.start()">지금 시험해 보기</button>`, 'an-sheet');
   },
 
+
+  /* ── 안드로이드 앱: 차 연결을 폰이 직접 알아챔 (단축어·루틴 필요 없음 · 12-08) ──
+     첫 자가용 일정을 저장하면 자동으로 켜지고, 홈의 얇은 줄 스위치로 켜고 끔.
+     폰(네이티브)이 차량 블루투스·Android Auto 연결을 감지 → 아래 carPayload()의 구간 중 지금 갈 곳을 골라
+     화면이 켜져 있으면 알림, 꺼져 있으면 전체 화면 (소리는 짧게 한 번). 갈 일정이 없으면 아무것도 안 띄움 */
+  isAndroidApp() { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === 'android'); },
+  carOn() { return !!(State.settings && State.settings.carAutoNav === true); },
+  _N() { const C = window.Capacitor; return C && C.Plugins && C.Plugins.MyAlarm; },
+  _ro(w) {
+    const ch = String(w || '').replace(/[\s)\]}'"·.]+$/, '').slice(-1), c = ch.charCodeAt(0);
+    if (/[0-9]/.test(ch)) return '036'.includes(ch) ? '으로' : '로';     // 영·삼·육 = 받침
+    if (/[a-z]/i.test(ch)) return /[mn]/i.test(ch) ? '으로' : '로';       // CC(씨)·엠·엔
+    if (!(c >= 0xAC00 && c <= 0xD7A3)) return '(으)로';
+    const j = (c - 0xAC00) % 28;
+    return j === 0 || j === 8 ? '로' : '으로';
+  },
+  /** 폰에 넘길 자가용 이동 구간 (앞으로 7일) */
+  carDrives(now = new Date(), days = 7) {
+    if (typeof State === 'undefined' || !Array.isArray(State.schedules)) return [];
+    const today = U.ymd(now), t = now.getTime(), out = [];
+    const list = Recur.between(State.schedules.filter(s => !s._shared), Recur.shift(today, -1), Recur.shift(today, days));
+    for (const s of list) {
+      let plan; try { plan = Planner.compute(s); } catch (e) { continue; }
+      if (!plan || plan.invalid || !plan.departAt) continue;
+      for (const l of this._legs(s, plan)) {
+        if (l.mode !== 'car' || l.until.getTime() <= t || !l.to || !isFinite(l.to.lat)) continue;
+        const place = String(l.to.name || (l.home ? '집' : '목적지')).slice(0, 40);
+        const u = n => Routes.navUrls(n, 'car', null, l.to);
+        out.push({ id: (s.occId || s.id) + (l.home ? ':home' : ''), dep: l.dep.getTime(), until: l.until.getTime(),
+          due: l.home ? 0 : l.until.getTime() - this.LATE_MIN * 60000, title: String(s.title || '일정').slice(0, 40), place,
+          home: !!l.home, trip: Planner.isTrip(s.mode), ask: `${place}${this._ro(place)} 출발할까요?`,
+          tmap: u('tmap').scheme, kakao: u('kakaomap').scheme, web: u('tmap').web });
+      }
+    }
+    return out.sort((a, b) => a.dep - b.dep).slice(0, 40);
+  },
+  carPayload() {
+    if (!this.isAndroidApp()) return undefined;
+    const pref = this.pref();
+    return { on: this.carOn(), pref: pref === 'tmap' || pref === 'kakaomap' ? pref : 'choice', drives: this.carOn() ? this.carDrives() : [] };
+  },
+  /** 처음 자가용 일정을 저장할 때: 묻지 않고 켬 (끄는 건 홈 스위치) */
+  carFirstOn(d) {
+    if (!this.isAndroidApp() || (State.settings && State.settings.carAutoNav !== undefined)) return false;
+    const car = d && (d.mode === 'car' || (Planner.isTrip(d.mode) && d.trip && d.trip.accessMode === 'car'));
+    if (!car) return false;
+    State.settings.carAutoNav = true; State.save();
+    return true;
+  },
+  async carToggle(el) {
+    const on = !this.carOn();
+    State.settings.carAutoNav = on; State.save();
+    if (el) { el.classList.toggle('on', on); el.setAttribute('aria-checked', String(on)); }
+    const N = this._N();
+    if (N && N.setCarOn) N.setCarOn({ on }).catch(() => { });
+    if (typeof Alarm !== 'undefined') Alarm.rescheduleAll().catch(() => { });
+    this._refreshRow();
+    if (on) this.carSheet(false); else U.toast('차에 타면 자동 길안내를 껐어요');
+  },
+  /** 스위치를 옆으로 밀어서 켜고 끄기 (오른쪽 = 켬, 왼쪽 = 끔). 짧게 누르면 onclick이 처리 */
+  carSwipe(e, el) {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t || this._sx == null) return;
+    const dx = t.clientX - this._sx; this._sx = null;
+    if (Math.abs(dx) < 12) return;
+    e.preventDefault();   // 밀었으면 뒤따르는 click(토글)을 막음
+    if ((dx > 0) !== this.carOn()) this.carToggle(el);
+  },
+  async carStatus() {
+    const N = this._N();
+    try { return N && N.carStatus ? await N.carStatus() : null; } catch (e) { return null; }
+  },
+  /** 홈 얇은 줄 (안드로이드 앱) */
+  carRowHtml() {
+    const on = this.carOn();
+    setTimeout(() => this._refreshRow(), 0);
+    return `<div class="anp car" id="carRow">
+      <button type="button" class="anp-go" onclick="AutoNav.carSheet(false)">
+        <span class="anp-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l1.5-5h9L18 17M7.5 12l1.2-3.6A2 2 0 0 1 10.6 7h2.8a2 2 0 0 1 1.9 1.4L16.5 12"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg></span>
+        <span class="anp-t"><b>차에 타면 자동 길안내</b><small id="carRowSub">${on ? '켜짐 · 차에 연결되면 오늘 일정 내비' : '꺼짐'}</small></span>
+      </button>
+      <button type="button" class="car-sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="차에 타면 자동 길안내" onclick="AutoNav.carToggle(this)" ontouchstart="AutoNav._sx=event.touches[0].clientX" ontouchend="AutoNav.carSwipe(event,this)"><i></i></button>
+    </div>`;
+  },
+  async _refreshRow() {
+    const el = document.getElementById('carRowSub');
+    if (!el) return;
+    if (!this.carOn()) { el.textContent = '꺼짐'; el.classList.remove('warn'); return; }
+    const st = await this.carStatus();
+    const miss = st && (!st.bt || !st.notifications);
+    el.textContent = miss ? '⚠ 권한을 허용해야 동작해요 · 눌러서 확인' : '켜짐 · 차에 연결되면 오늘 일정 내비';
+    el.classList.toggle('warn', !!miss);
+  },
+  /** 권한 안내 창 (켤 때·첫 일정 저장 후). auto=true면 필요한 권한 창을 차례로 바로 띄움 */
+  async carSheet(auto) {
+    if (typeof Sheet === 'undefined') return;
+    const N = this._N();
+    const render = async () => {
+      const st = await this.carStatus() || {};
+      const row = (ok, label, sub, btn, fn) => `<div class="car-perm"><span class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '!'}</span>
+        <span class="car-perm-t"><b>${label}</b><small>${sub}</small></span>${ok ? '' : `<button class="btn small" onclick="${fn}">${btn}</button>`}</div>`;
+      const pref = this.pref();
+      const opt = (v, label) => `<button class="${pref === v ? 'on' : ''}" onclick="AutoNav.setPref('${v}', this); Alarm.rescheduleAll()">${label}</button>`;
+      Sheet.open(`
+        <div class="sheet-head"><b>🚗 차에 타면 자동 길안내</b><button class="x" aria-label="닫기" onclick="Sheet.close()">✕</button></div>
+        <p class="small">${this.carOn() ? '<b>켜져 있어요.</b> ' : ''}어느 차든 블루투스나 Android Auto로 연결되면, 오늘 일정이 있을 때 바로 길안내를 띄워요. 일정이 없으면 아무것도 안 떠요.</p>
+        ${row(st.notifications, '알림', '차에 타면 알림으로 알려 드려요', '허용', 'AutoNav.carAsk(\'noti\')')}
+        ${row(st.bt, '근처 기기', '연결된 기기가 차인지 알아봐요', '허용', 'AutoNav.carAsk(\'bt\')')}
+        ${row(st.fullScreen !== false, '화면 꺼져 있을 때 전체 화면', '폰을 보지 않아도 바로 보이게', '설정', 'AutoNav.carAsk(\'fullscreen\')')}
+        ${row(st.battery, '배터리 사용 제한 없음 (권장)', '오래 안 열어도 차 연결을 놓치지 않게', '설정', 'AutoNav.carAsk(\'battery\')')}
+        <label class="lbl">자가용 내비</label>
+        <div class="seg">${opt('tmap', '티맵')}${opt('kakaomap', '카카오맵')}${opt('choice', '매번 선택')}</div>
+        <button class="btn primary big" style="margin-top:14px" onclick="Sheet.close()">확인</button>`, 'an-sheet');
+    };
+    if (!this._carVis) {   // 설정 화면에 다녀오면 다시 그림
+      this._carVis = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && document.querySelector('.an-sheet .car-perm')) render();
+        if (!document.hidden) this._refreshRow();
+      });
+    }
+    if (auto) {
+      try { if (typeof Alarm !== 'undefined' && (await Alarm.permissionState()) !== 'granted') await Alarm.requestPermission(); } catch (e) { }
+      try { if (N && N.requestCarPermission) await N.requestCarPermission(); } catch (e) { }
+    }
+    await render();
+    this._refreshRow();
+  },
+  async carAsk(what) {
+    const N = this._N();
+    try {
+      if (what === 'noti') { if (!(await Alarm.requestPermission()) && N) await N.openSettings({ which: 'notifications' }); }
+      else if (what === 'bt') { const r = N && N.requestCarPermission && await N.requestCarPermission(); if (r && !r.bt && N) U.toast('설정 > 앱 > 마이플래너 > 권한에서 근처 기기를 허용해 주세요'); }
+      else if (N) await N.openSettings({ which: what });
+    } catch (e) { }
+    if (what === 'noti' || what === 'bt') this.carSheet(false);
+  },
   /** 홈 홍보 줄: 한 번도 실행된 적 없고 ✕를 안 눌렀을 때만 */
   promoHtml() {
+    if (this.isAndroidApp()) return this.carRowHtml();   // 안드로이드 앱: 홍보 줄 대신 켬/끔 스위치 줄
     try { if (localStorage.getItem('mp_autonav_used') || localStorage.getItem('mp_autonav_promo_off')) return ''; } catch (e) { return ''; }
     const os = /Android/i.test(navigator.userAgent) ? 'android' : 'ios';
     return `<div class="anp" role="note">

@@ -85,7 +85,8 @@ const perms = [
   'android.permission.WAKE_LOCK',
   'android.permission.VIBRATE',
   'android.permission.ACCESS_FINE_LOCATION',
-  'android.permission.ACCESS_COARSE_LOCATION'
+  'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.BLUETOOTH_CONNECT'   // 차에 타면 자동 길안내: 연결된 기기가 차인지 알아보기 (안드로이드 12+)
 ];
 const addPerms = perms.filter(p => !man.includes(`"${p}"`)).map(p => `    <uses-permission android:name="${p}" />`).join('\n');
 if (addPerms) man = man.replace('</manifest>', `${addPerms}\n</manifest>`);
@@ -121,6 +122,28 @@ if (!man.includes('LOCKED_BOOT_COMPLETED')) {
     '<action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />\n                <action android:name="android.intent.action.BOOT_COMPLETED" />');
   man = man.replace(/(<receiver android:name="\.(AlarmReceiver|AlarmActionReceiver|BootReceiver)"(?![^>]*directBootAware))/g, '$1 android:directBootAware="true"');
   man = man.replace(/(android:name="\.AlarmActivity"(?![^>]*directBootAware))/, '$1\n            android:directBootAware="true"');
+}
+
+// 차에 타면 자동 길안내 (12-08): 차량 블루투스 연결 감지 + 알림·전체 화면
+// 안드로이드 11 이하는 기기 종류를 읽는 데 BLUETOOTH(설치 시 자동 허용)가 필요
+if (!man.includes('android.permission.BLUETOOTH"')) man = man.replace('</manifest>', '    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n</manifest>');
+if (!man.includes('.CarConnectReceiver')) {
+  man = man.replace('</application>', `        <!-- 차에 타면 자동 길안내 -->
+        <receiver android:name=".CarConnectReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".CarNavActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+    </application>`);
 }
 
 // 홈 화면 위젯

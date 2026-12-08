@@ -16,6 +16,9 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.getcapacitor.PermissionState;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -28,10 +31,13 @@ import org.json.JSONObject;
  *  - status() → { exact, fullScreen, notifications, battery, scheduled, planned, alarmVolume, alarmVolumeMax, alarmChannel }
  *  - testAlarm({ seconds }) → 실제 전체 화면 알람을 n초 뒤에 울려 봄 (화면을 끄고 기다려 보기)
  *  - openSettings({ which: 'exact' | 'fullscreen' | 'notifications' | 'battery' })
+ *  - setCarOn({ on }) · carStatus() → { on, bt, notifications, fullScreen, battery } · requestCarPermission()  차에 타면 자동 길안내 (12-08)
  *  - consumeOpen() → { scheduleId, sharedText }  ·  'shared' 이벤트: 문자 앱에서 공유로 들어옴
  *  - (이전) consumeOpen() → { scheduleId }  알람 화면 '일정 보기'·알림을 눌러 앱이 열렸으면 그 일정
  */
-@CapacitorPlugin(name = "MyAlarm")
+@CapacitorPlugin(name = "MyAlarm", permissions = {
+        @Permission(alias = "car", strings = { "android.permission.BLUETOOTH_CONNECT" })   // 차 블루투스 알아보기 (안드로이드 12+)
+})
 public class MyAlarmPlugin extends Plugin {
 
     public static final String EXTRA_OPEN = "kr.myplanner.OPEN_SCHEDULE";
@@ -82,6 +88,10 @@ public class MyAlarmPlugin extends Plugin {
             plan.put("widget", widget == null ? new JSONArray() : widget);
             plan.put("proxyKey", call.getString("proxyKey", ""));
             plan.put("savedAt", System.currentTimeMillis());
+            // 차에 타면 자동 길안내: { on, pref, drives } (예전 앱이 안 보내면 이전 값 유지)
+            JSObject car = call.getObject("car");
+            if (car != null) plan.put("car", car);
+            else if (old.has("car")) plan.put("car", old.get("car"));
             // 앱이 아직 가져가지 않은 실시간 값은 유지
             JSONObject live = old.optJSONObject("live");
             plan.put("live", live == null ? new JSONObject() : live);
@@ -211,6 +221,52 @@ public class MyAlarmPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("scheduleId", AlarmStore.consumePendingOpen(getContext()));
         r.put("sharedText", AlarmStore.consumePendingShare(getContext()));
+        call.resolve(r);
+    }
+
+    /* ---------- 차에 타면 자동 길안내 (12-08) ---------- */
+    @PluginMethod
+    public void setCarOn(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        try {
+            PlanStore.update(getContext(), plan -> {
+                JSONObject car = plan.optJSONObject("car");
+                if (car == null) car = new JSONObject();
+                car.put("on", on);
+                plan.put("car", car);
+            });
+        } catch (Exception e) { call.reject("저장 실패", e); return; }
+        if (!on) CarNav.cancel(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void carStatus(PluginCall call) {
+        Context ctx = getContext();
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        JSONObject car = PlanStore.load(ctx).optJSONObject("car");
+        JSObject r = new JSObject();
+        r.put("on", car != null && car.optBoolean("on", false));
+        r.put("bt", CarNav.btGranted(ctx));
+        r.put("notifications", nm != null && nm.areNotificationsEnabled());
+        r.put("fullScreen", Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
+        r.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestCarPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || getPermissionState("car") == PermissionState.GRANTED) {
+            JSObject r = new JSObject(); r.put("bt", true); call.resolve(r); return;
+        }
+        requestPermissionForAlias("car", call, "carPermCallback");
+    }
+
+    @PermissionCallback
+    private void carPermCallback(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("bt", getPermissionState("car") == PermissionState.GRANTED);
         call.resolve(r);
     }
 }

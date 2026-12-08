@@ -225,7 +225,9 @@ const Alarm = {
           // 폰이 백그라운드에서 티맵을 부를 방법: 서버 함수(권장) 또는 키
           tmapKey: Routes.proxy() ? '' : Routes.key('TMAP_APP_KEY'),
           proxyUrl: Routes.proxy() ? Routes.proxy().url : '',
-          proxyKey: Routes.proxy() ? Routes.proxy().anon : ''
+          proxyKey: Routes.proxy() ? Routes.proxy().anon : '',
+          // 차에 타면 자동 길안내 (안드로이드 앱 · 12-08)
+          car: typeof AutoNav !== 'undefined' && AutoNav.carPayload ? AutoNav.carPayload() : undefined
         });
         await this.clearLocal(); // 예전 버전이 로컬 알림으로 예약한 것 정리
         return list.filter(a => a.at.getTime() < Date.now() + this.HORIZON_DAYS * 86400000);
