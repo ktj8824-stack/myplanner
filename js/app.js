@@ -5,7 +5,7 @@
 const App = {
   current: null,
   params: {},
-  screens: { home: () => Home, calendar: () => CalendarView, register: () => Register, timeline: () => Timeline, settings: () => Settings, welcome: () => Welcome, start: () => StartScreen, assistant: () => Assistant, market: () => MarketView, day: () => DayView, pro: () => Pro, points: () => PointsView, raffle: () => Raffle },
+  screens: { home: () => Home, calendar: () => CalendarView, register: () => Register, timeline: () => Timeline, settings: () => Settings, welcome: () => Welcome, start: () => StartScreen, assistant: () => Assistant, market: () => MarketView, day: () => DayView, pro: () => Pro, points: () => PointsView, raffle: () => Raffle, multiplan: () => MultiPlanView },
 
   async init() {
     State.load();
@@ -92,8 +92,8 @@ const App = {
     const b = document.body.classList;
     b.toggle('no-nav', ['welcome', 'start'].includes(name));
     b.toggle('scr-ai', name === 'assistant');
-    b.toggle('has-cta', name === 'register'); // 아래 고정 '저장' 버튼 화면 // AI 비서: 아래 메뉴 위에 입력창
-    document.getElementById('nav').style.display = ['welcome', 'start', 'register'].includes(name) ? 'none' : '';
+    b.toggle('has-cta', name === 'register' || name === 'multiplan'); // 아래 고정 '저장' 버튼 화면 // AI 비서: 아래 메뉴 위에 입력창
+    document.getElementById('nav').style.display = ['welcome', 'start', 'register', 'multiplan'].includes(name) ? 'none' : '';
     const main = document.getElementById('main');
     main.scrollTop = 0;
     window.scrollTo(0, 0);

@@ -77,6 +77,9 @@ const Register = {
       ${this.editing && Recur.isRepeating(State.get(d.id)) ? `<p class="muted small" style="margin:0 4px 12px">🔁 반복되는 모든 날에 적용돼요 · 오늘만 바꾸려면 일정 화면의 「이 날만」</p>` : ''}
       ${this.editing ? '' : `<button class="paste-cta" onclick="PasteImport.open()">
         <span class="paste-ic"><img src="img/icons/message.png" alt=""></span><span><b>받은 문자로 채우기</b><small>KTX·항공권·병원 예약 문자 붙여넣기</small></span><span class="chev">›</span>
+      </button>
+      <button class="paste-cta" onclick="App.navigate('multiplan',{date:'${d.date}',from:'register',fresh:true})">
+        <span class="paste-ic"><img src="img/icons/timeline.png" alt=""></span><span><b>하루 일정 한 번에 짜기</b><small>갈 곳 여러 개를 순서대로 · 출발·도착 시각 자동 계산</small></span><span class="chev">›</span>
       </button>`}
 
       <div class="card">
