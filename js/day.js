@@ -424,6 +424,7 @@ const DayView = {
       ${list.length ? `<div class="card" style="padding:12px 18px"><div class="tl">${rows}</div></div>` : ''}
       <p class="muted small" style="margin:0 4px 12px">일정에 <b>끝나는 시간</b>을 넣으면 사이 여유 시간을 더 정확히 계산해요.</p>
       <button class="btn primary big" onclick="App.navigate('register',{date:'${ymd}'})">＋ 이 날 일정 추가</button>
+      <button class="btn big mp-entry" onclick="App.navigate('multiplan',{date:'${ymd}',from:'day',fresh:true})"><span>🗺️ 여러 곳 한 번에 짜기</span><small>갈 곳만 순서대로 넣으면 출발·도착 자동 계산</small></button>
     `);
   },
 
