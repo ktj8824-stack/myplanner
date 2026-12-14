@@ -54,7 +54,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 a { color: var(--blue-ink); }
 :focus-visible { outline: 2.5px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
-#main { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 110px); }
+#main { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 150px); }
 body.no-nav #main { padding-bottom: calc(env(safe-area-inset-bottom) + 32px); }
 body.has-cta #main { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
 #topbar { display: none; }
