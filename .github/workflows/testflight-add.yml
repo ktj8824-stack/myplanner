@@ -1,0 +1,23 @@
+# 테스트플라이트 내부 테스트 그룹에 빌드 넣기 (이 작업 가지에 올리면 한 번 실행)
+name: 테스트플라이트에 빌드 넣기
+on:
+  push:
+    branches: [claude/testflight-1-0-1]
+permissions:
+  contents: read
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 빌드 202612140122 넣기
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/testflight-add.mjs 202612140122
