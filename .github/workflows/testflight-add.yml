@@ -15,12 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: 모든 앱 테스트플라이트 자동 배포 확인
+      - name: 로드·CEO·마이 '핸드폰' 그룹 자동 배포 켜고 확인
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: node scripts/testflight-check.mjs
+        run: node scripts/testflight-auto.mjs && node scripts/testflight-check.mjs
       - name: 빌드 202612140122 넣기
         if: false
         env:
