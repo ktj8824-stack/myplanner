@@ -54,7 +54,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 a { color: var(--blue-ink); }
 :focus-visible { outline: 2.5px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
-#main { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 110px); }
+#main { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 150px); }
 body.no-nav #main { padding-bottom: calc(env(safe-area-inset-bottom) + 32px); }
 body.has-cta #main { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
 #topbar { display: none; }
@@ -1207,3 +1207,45 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .car-perm .no { background:#FDF1E3; color:#C2410C; }
 .car-perm-t { flex:1; min-width:0; display:flex; flex-direction:column; }
 .car-perm-t small { color:var(--sub, #6B7684); font-size:12.5px; }
+
+/* 하루 일정 한 번에 짜기 (12-14) */
+.mp-lead { margin: 0 4px 12px; color: var(--sub, #6B7684); font-size: 14px; line-height: 1.5; }
+.mp-top .lbl:first-child { margin-top: 0; }
+.mp-place { height: auto; min-height: 50px; display: flex; align-items: center; gap: 8px; text-align: left; white-space: normal; padding: 10px 14px; }
+.mp-place > span { display: flex; flex-direction: column; min-width: 0; }
+.mp-place small { color: var(--sub, #6B7684); font-size: 12.5px; }
+.mp-stops { list-style: none; margin: 0; padding: 0; }
+.mp-stop { padding: 14px 16px; }
+.mp-sh { display: flex; align-items: center; gap: 10px; }
+.mp-sh .mp-place { flex: 1; min-width: 0; margin: 0; }
+.mp-n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--navy, #1F2A44); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.mp-tm { margin-top: 12px; }
+.mp-fx { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; }
+.mp-fx em { font-style: normal; font-weight: 400; color: var(--sub, #6B7684); font-size: 12.5px; }
+.mp-fxin { display: flex; align-items: center; gap: 6px; }
+.mp-fxin .input { width: 118px; margin: 0; text-align: center; }
+.mp-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #F1F3F6; color: #6B7684; font-size: 13px; }
+.mp-stay { margin-top: 10px; }
+.mp-stay > span { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.mp-mv { display: flex; gap: 6px; margin-top: 10px; }
+.mp-mv button { flex: 1; height: 34px; border-radius: 10px; border: 1px solid var(--line, #E5E8EB); background: #fff; font: inherit; font-size: 13px; color: #4E5968; }
+.mp-mv button:disabled { opacity: .35; }
+.mp-err { margin: 8px 0 0; color: #D93025; font-size: 13px; font-weight: 700; }
+.mp-err:empty { display: none; }
+.mp-add { width: 100%; margin: 0 0 12px; }
+.mp-result.busy { opacity: .55; }
+.mp-h { margin: 0 0 10px; font-size: 17px; }
+.mp-tl { list-style: none; margin: 0; padding: 0; position: relative; }
+.mp-tl > li { display: flex; gap: 12px; align-items: flex-start; padding: 7px 0; font-size: 14.5px; line-height: 1.45; }
+.mp-tl .t { flex: none; width: 50px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mp-tl small { display: block; color: var(--sub, #6B7684); font-size: 12.5px; }
+.mp-tl .mp-ev.go .t { color: var(--blue, #3182F6); }
+.mp-tl .mp-mvl { padding: 2px 0 2px 62px; color: #4E5968; font-size: 13.5px; display: block; }
+.mp-tl .mp-mvl small { display: inline; }
+.mp-tl .mp-stopl { background: #F4F7FC; border-radius: 12px; padding: 9px 10px; margin: 4px 0; }
+.mp-tl .mp-stopl div { min-width: 0; }
+.mp-tl .mp-warn { display: block; background: #FDECEC; color: #B3261E; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; margin: 4px 0; }
+.mp-note { margin: 10px 0 0; color: var(--sub, #6B7684); font-size: 12.5px; line-height: 1.5; }
+.mp-note.warn { color: #B3541E; margin: 0 0 8px; }
+.mp-entry { width: 100%; margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; height: auto; padding: 12px; }
+.mp-entry small { font-weight: 400; font-size: 12.5px; color: var(--sub, #6B7684); }
