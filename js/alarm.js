@@ -668,7 +668,11 @@ const Alarm = {
   habitMark(sid, what, src) {
     if (!sid) return;
     let s = null; try { s = Recur.resolve(sid); } catch (e) {}
-    if (!s || s.chained || Planner.isTrip(s.mode)) return;
+    if (!s || Planner.isTrip(s.mode)) return;
+    // 이어서 가는 일정은 준비 시간 기록(기상~출발)은 없지만, '지금 출발'·차 자동 길안내로 실제로 나간 기록은 남김
+    // → 홈 카드가 '이동 중'으로 바뀜 (12-16 실사용 점검: 회사에서 바로 저녁 약속에 '지금 출발'을 눌렀는데
+    //   가는 지하철 안에서도 홈이 계속 '지금 나가면 19:08 도착 · 8분 늦어요'였음)
+    if (s.chained && !(what === 'go' && src)) return;
     let plan; try { plan = Planner.compute(s); } catch (e) { return; }
     const now = Date.now(), ref = (what === 'up' ? plan.wakeAt : plan.departAt).getTime();
     if (Math.abs(now - ref) > 90 * 60000) return; // 엉뚱한 때 누른 건 기록 안 함
