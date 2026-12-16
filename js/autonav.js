@@ -561,6 +561,16 @@ const AutoNav = {
     const mode = cur.s.mode === 'taxi' ? 'taxi' : cur.s.mode === 'walk' ? 'walk' : cur.s.mode === 'car' ? 'car' : 'transit';
     return { s: cur.s, mode };
   },
+  /** 오늘 일정 중 약속(기차·비행기는 탑승) 시각이 아직 안 온 것이 있는지 */
+  pendingToday(now = new Date()) {
+    try {
+      return State.byDate(U.ymd(now)).some(x => {
+        if (!x || x._shared) return false;
+        const hm = Planner.isTrip(x.mode) ? (x.trip && x.trip.departTime) : x.arriveBy;
+        return /^\d{1,2}:\d{2}$/.test(hm || '') && Planner.at(x.date, hm) > now;
+      });
+    } catch (e) { return false; }
+  },
   _ghCache: {},
   /** 약속 장소 → 집 걸리는 시간 (10분 저장). 다 받으면 카드 글자를 바꿈 */
   async _homeEta(a) {
@@ -602,6 +612,9 @@ const AutoNav = {
     }
     if (!w.on || !h || !isFinite(h.lat) || !this._inWin()) return '';
     try { if (localStorage.getItem('mp_gohome_off') === U.ymd(new Date())) return ''; } catch (e) { }
+    // 오늘 아직 시작 안 한 일정이 남았으면 '집으로'를 맨 위에 두지 않음 (12-09·12-16 실사용 점검:
+    // 18:24 회사에서 19:00 송년회에 나서는데 맨 위 큰 버튼이 '집으로 · 바로 출발')
+    if (this.pendingToday()) return '';
     return `<div class="gohome" role="group" aria-label="집으로">
       <button type="button" class="gohome-go" onclick="AutoNav.goHome()">
         <span class="gohome-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>

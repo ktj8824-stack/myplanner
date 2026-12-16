@@ -272,7 +272,15 @@ const MultiPlanView = {
     h += `<li class="mp-ev go"><span class="t">${H(r.leaveHome)}</span><span>${U.esc(s.origin ? s.origin.name : '출발지')}에서 출발</span></li>`;
     r.rows.forEach((row, i) => {
       if (i > 0) {
-        if (row.late) h += `<li class="mp-warn">⚠️ 이동 시간이 <b>${dur(row.late)}</b> 모자라요 — ${i + 1}번 약속을 ${H(row.start + row.late)} 뒤로 옮기거나 ${i}번 머무는 시간을 줄여 주세요</li>`;
+        if (row.late) {
+          // 12-16 실사용 점검: 저장 뒤 하루 동선은 '약속보다 12분 늦어요'(실제 도착 기준)인데 여기는 '22분 모자라요'(여유 포함)라
+          // 숫자가 달라 헷갈림 → 첫 줄은 하루 동선과 같은 '몇 시 도착 · 몇 분 늦어요', 여유까지 맞추는 값은 둘째 줄
+          const buf = Number(State.settings.bufferMin ?? 10) || 0, arrLate = Math.max(0, row.late - buf);
+          const how = `${i + 1}번 약속을 ${H(row.start + row.late)} 뒤로 옮기거나 ${i}번 머무는 시간을 줄여 주세요`;
+          h += arrLate > 0
+            ? `<li class="mp-warn">⚠️ 이대로면 ${H(row.start + arrLate)} 도착 · <b>${dur(arrLate)} 늦어요</b><br><small>여유 ${buf}분까지 맞추려면 ${dur(row.late)} 모자라요 — ${how}</small></li>`
+            : `<li class="mp-warn">⚠️ 약속엔 닿지만 여유가 <b>${dur(row.late)}</b> 모자라요 — ${how}</li>`;
+        }
         else h += `<li class="mp-ev go"><span class="t">${H(row.leave)}</span><span>${name(i - 1)}에서 출발${row.slack >= 10 ? ` <small>끝나고 ${dur(row.slack)} 여유</small>` : ''}</span></li>`;
       }
       h += move(i);

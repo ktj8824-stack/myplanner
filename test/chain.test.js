@@ -170,5 +170,23 @@ const mk = (id, title, arriveBy, endBy, dest, extra = {}) => ({ id, title, date:
     assert.strictEqual(Planner.explicitEndHM(mk('x', '점심', '12:00', '', P.cafe)), '');
     console.log('✓ 픽업 종류는 기본 10분 · 끝에 맞춰 이어서 출발');
   }
+  { // 12-09 실사용 점검: 18:00 픽업 → 18:30 저녁. 픽업하러 가기도 전(17:13)에 저녁 '1시간 전 · 나갈 때 눌러서 바로 길안내'가 오면 안 됨
+    const pick = mk('pk3', '어린이집 픽업', '18:00', '', P.cafe, { kind: '픽업' });
+    const din = mk('dn3', '가족 저녁', '18:30', '', P.gangnam, { origin: { ...P.cafe }, chained: { from: 'pk3' }, prepMin: 0, route: { travelMin: 7, source: 'tmap', steps: [{ type: 'walk', label: '도보', min: 7 }] } });
+    State.schedules = [pick, din];
+    const plan = Planner.compute(din);
+    assert.strictEqual(plan.chained, true);
+    const al = Planner.alarms(din, plan);
+    const prevAt = Planner.at(D, '18:00').getTime();
+    assert.ok(al.some(a => a.key === 'depart'), '출발 알람은 그대로');
+    assert.ok(!al.some(a => (a.key === 'next' || a.key === 'pre') && a.at.getTime() < prevAt), '앞 일정(18:00) 전에 울리는 1시간·30분 전 알림: ' + al.map(a => a.key + ' ' + U.hm(a.at)).join(', '));
+    // 앞 일정이 길어 그 사이에 오는 알림(12:00 점심 → 18:00 일산, 1시간 전 16:xx)은 그대로
+    const a1 = mk('lu', '강남 점심', '12:00', '15:00', P.gangnam);
+    const b1 = mk('ev', '일산 저녁', '18:00', '', P.ilsan, { origin: { ...P.gangnam }, chained: { from: 'lu' }, prepMin: 0 });
+    State.schedules = [a1, b1];
+    const al1 = Planner.alarms(b1, Planner.compute(b1));
+    assert.ok(al1.some(a => a.key === 'next') && al1.some(a => a.key === 'pre'), al1.map(a => a.key).join(','));
+    console.log('✓ 이어서 가는 일정: 앞 일정 장소에 닿기 전에는 1시간·30분 전 알림을 보내지 않음');
+  }
   console.log('약속 자동 연결 테스트 완료');
 })().catch(e => { console.error(e); process.exit(1); });

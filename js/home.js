@@ -93,10 +93,11 @@ const Home = {
     const wakePassed = !!plan.chained || noWake || plan.wakeAt.getTime() < now;
     const moving = plan.departAt.getTime() < now || !!s.startNow; // 지금 위치에서 바로 출발 = 이미 나감
     // 실제로 나갔는지('지금 출발' 버튼·차에서 자동 길안내 기록). 기록이 없으면 '이동 중'이라고 단정하지 않고 지난 시간을 알려 줌
-    let hasLeft = false;
+    let hasLeft = false, goAt = 0;
     try {
       const recs = (Alarm.habitAll()[s.baseId || s.id] || []);
-      hasLeft = recs.some(r => r && r.day === s.date && r.go && r.goSrc);
+      const rec = recs.find(r => r && r.day === s.date && r.go && r.goSrc);
+      hasLeft = !!rec; goAt = rec ? Number(rec.go) || 0 : 0;
     } catch (e) { hasLeft = false; }
     // '지금 위치에서 바로 출발'로 만든 일정은 만들 때 이미 나간 것 → '출발 시각 N분 지났어요'가 아니라 '이동 중'
     if (s.startNow) hasLeft = true;
@@ -130,7 +131,7 @@ const Home = {
       notes.push(`${Ico('alert')} ${U.esc(Planner.chainLateLine(plan, s))}`);
     }
     // 출발 시각이 지났는데 아직 안 나갔으면: 지금 나가면 몇 시에 닿는지 (등록 화면 '지금 출발하면 …'과 같은 계산)
-    let goTxt;
+    let goTxt, lateShare = false;
     if (far) goTxt = Ico('calendar') + ' D-' + dday;
     else if (during) {
       // 집에 갈 시각이 지났으면: 아직 나갔는지 모르니 '집 도착 예정' 대신 지금 나가면 몇 시인지 · 막차까지 몇 분 (11-19 점검 M5)
@@ -148,9 +149,15 @@ const Home = {
         else goTxt = `${Ico('clock')} 약속 중이에요`;
       }
     }
-    else if (moving && hasLeft) goTxt = Ico('walk') + ' 이동 중이에요';
+    else if (moving && hasLeft) {
+      // 12-16 실사용 점검: 지하철 안에서 '몇 시 도착?'을 홈에서 바로 (나간 시각 + 이동 시간)
+      const leg = Math.max(0, plan.arriveAt - plan.departAt);
+      const eta = goAt && !s.startNow ? new Date(goAt + leg) : plan.arriveAt;
+      goTxt = Ico('walk') + (eta && isFinite(eta) ? ` 이동 중 · ${U.hm(eta)} 도착 예정` : ' 이동 중이에요');
+    }
     else if (moving) {
       const ln = Planner.leaveNow(s, plan, now);
+      lateShare = !trip && ln.lateMin > 0;
       goTxt = Ico('alarm') + (trip
         ? ` 지금 나가면 ${s.mode === 'flight' ? '공항' : '역'} ${U.hm(ln.at)} 도착${ln.lateMin > 0 ? ` · ${U.esc(s.trip.departTime)} ${m.label}를 놓칠 수 있어요` : ''}`
         : ` 지금 나가면 ${U.hm(ln.at)} 도착${ln.lateMin > 0 ? ` · ${U.durLabel(ln.lateMin)} 늦어요` : ''}`);
@@ -172,10 +179,19 @@ const Home = {
         ${info.length ? `<div class="info">${info.map(t => `<span>${t}</span>`).join('')}</div>` : ''}
         ${notes.length ? `<div class="info">${notes.map(t => `<span>${t}</span>`).join('')}</div>` : ''}
         ${rainChip ? `<div class="chips"><button class="chip" onclick="Home.rainEarly('${s.occId}')">${Ico('rain')} ${U.esc(rel)} 10분 일찍</button></div>` : ''}
+        ${lateShare ? `<div class="chips"><button class="chip" onclick="Home.lateShare('${s.occId || s.id}')">${Ico('alert')} 늦는다고 알리기 ›</button></div>` : ''}
         <div id="heroBus"></div>
         ${far ? `<div class="info"><span>${Ico('alarm')} 알람은 일정 2주 전부터 자동으로 맞춰져요</span></div>` : ''}
         <button class="go" onclick="App.navigate('timeline',{id:'${s.occId || s.id}'})"><span>${goTxt}</span><span>타임라인 ›</span></button>
       </div>`;
+  },
+
+  /** 홈 큰 카드 '늦는다고 알리기 ›' — 출발 알람 화면과 같은 문장 (12-09·12-16 실사용 점검) */
+  lateShare(occId) {
+    let s = null; try { s = Recur.resolve(occId); } catch (e) {}
+    const text = s ? Alarm.lateMessage(s) : '';
+    if (!text) return U.toast('지금 나가면 늦지 않아요');
+    if (typeof Share !== 'undefined' && Share.text) return Share.text(text, s.title);
   },
 
   /** 비 예보 아침: 그 회차만 여유 +10분 → 알람 다시 맞춤 */
