@@ -538,6 +538,18 @@ const Register = {
       } });
   },
 
+  /** 경로 칸 숫자: 홈·타임라인과 같은 값 (그 시각 출퇴근 걷기·버스 보정 반영). 계산 못 하면 원래 값 */
+  shownMin(r, isTrip) {
+    const d = this.d;
+    try {
+      if (!isTrip && d && d.mode === 'transit' && d.date && /^\d{1,2}:\d{2}$/.test(d.arriveBy || '')) {
+        const a = Planner.transitAdjust(r, Planner.at(d.date, d.arriveBy), { ...d, route: r });
+        if (a && Number(a.travelMin) > 0) return a.travelMin;
+      }
+    } catch (e) {}
+    return r.travelMin;
+  },
+
   /** 도착 일시 바퀴 아래 한 줄: '기상 06:31 · 출발 07:01 · 07:50 도착 (버스·지하철 44분)' (11-25 시안 5)
    *  지금 고르는 날짜·시각으로 바꾼 사본으로 계산 (저장 값은 그대로). 경로가 아직 없으면 '' → 줄 숨김.
    *  기상 알람을 껐거나 준비 0분·앞 일정에서 이어서면 기상 없이 '출발 · 도착'만 */
@@ -550,7 +562,9 @@ const Register = {
     try { plan = Planner.compute(c); } catch (e) { return ''; }
     if (!plan || plan.invalid || !plan.departAt || !plan.arriveAt) return '';
     // 12/05: 괄호 안은 홈·타임라인과 같은 '이동 시간'(경로 시간)으로 — 주차·여유까지 더한 값이면 숫자가 달라 보임
-    const min = Number(c.route.travelMin) > 0 ? Math.round(Number(c.route.travelMin)) : Math.max(0, Math.round((plan.arriveAt - plan.departAt) / 60000));
+    // 12-16: 홈과 같은 숫자 — 출퇴근 시간 걷기·버스 보정까지 한 값(plan.route) (등록 '19분' → 홈 '23분'이던 문제)
+    const rt = (plan.route && Number(plan.route.travelMin) > 0) ? plan.route : c.route;
+    const min = Number(rt.travelMin) > 0 ? Math.round(Number(rt.travelMin)) : Math.max(0, Math.round((plan.arriveAt - plan.departAt) / 60000));
     const mode = (Planner.MODES[d.mode] || {}).label || '';
     const wake = !plan.chained && !(d.alarm && d.alarm.wake === false) && +d.prepMin > 0 && plan.wakeAt < plan.departAt;
     return `${wake ? `<b>${Planner.wakeWord(plan)} ${U.hm(plan.wakeAt)}</b> · ` : ''}출발 ${U.hm(plan.departAt)} · ${U.hm(plan.arriveAt)} 도착${mode ? ` <span>(${U.esc(mode)} ${min}분)</span>` : ''}`;
@@ -698,7 +712,7 @@ const Register = {
       <label class="lbl" style="margin-top:16px">${isTrip ? (d.mode === 'flight' ? '공항' : '역') + '까지 ' : ''}경로 ${shown.length > 1 ? '· 하나를 고르세요' : ''}</label>
       ${shown.map((r, i) => `
         <button class="route-opt ${chosen && JSON.stringify(chosen.steps) === JSON.stringify(r.steps) ? 'on' : ''}" onclick="Register.chooseRoute(${i})">
-          <div class="route-top"><b>${U.durLabel(r.travelMin)}</b><small>${U.esc(U.routeRest(r.summary))}</small>${r.source === 'estimate' ? '<span class="badge warn">추정</span>' : ''}</div>
+          <div class="route-top"><b>${U.durLabel(this.shownMin(r, isTrip))}</b><small>${U.esc(U.routeRest(r.summary))}</small>${r.source === 'estimate' ? '<span class="badge warn">추정</span>' : ''}</div>
           <div class="route-steps">${r.steps.filter(s => s.type !== 'walk' || s.min >= 3).map(s => `<span class="step ${s.type}">${U.modeIcon(s.type)} ${U.esc(s.type === 'walk' ? s.min + '분' : s.label.replace(/ \(또는.*\)/, ''))}</span>`).join('<i>›</i>')}</div>
         </button>`).join('')}
       <button class="link" onclick="Register.fetchRoutes()">↻ 다시 찾기</button>`;
