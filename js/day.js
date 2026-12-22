@@ -447,6 +447,7 @@ const DayView = {
     if (!x) return;
     const n = this.navLabel(x);
     if (typeof AutoNav !== 'undefined') AutoNav.navStarted(x.s);
+    if (typeof Alarm !== 'undefined' && Alarm.navGo) Alarm.navGo(x.s);   // 12-23: 타임라인 '길안내 시작'과 같게
     if (n.app === 'kakaot') return Routes.openNav('kakaot');
     Routes.openNav(n.app, this.modeOf(x.s), x.s.origin, this.destOf(x.s));
   },

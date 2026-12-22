@@ -664,6 +664,16 @@ const Alarm = {
       return mode === 'taxi' || !!(to && isFinite(to.lat));
     } catch (e) { return false; }
   },
+  /** 타임라인·하루 동선의 '길안내 시작'을 출발 15분 전부터 누르면 = 실제로 나간 시각 (차 자동 길안내와 같은 기준)
+   *  12-23 실사용 점검: 회의가 늦게 끝나 출발 알람을 놓친 직장인이 홈 카드 → 타임라인 → '길안내 시작'으로 나갔는데
+   *  지하철 안에서 앱을 열면 홈이 계속 '지금 나가면 20:13 도착 · 43분 늦어요'였음 (제때 가는 중인데) */
+  navGo(s) {
+    if (!s || !s.dest || Planner.isTrip(s.mode)) return;
+    try {
+      const p = Planner.compute(s);
+      if (p && p.departAt && Date.now() >= p.departAt.getTime() - 15 * 60000) this.habitMark(s.occId || s.id, 'go', 'btn');
+    } catch (e) { }
+  },
   /** src: 'btn'(지금 출발 버튼)·'car'(차에서 자동 길안내) = 실제로 나간 시각. 없으면 출발 알람을 끈 시각(추정) */
   habitMark(sid, what, src) {
     if (!sid) return;
