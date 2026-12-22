@@ -237,6 +237,7 @@ const Timeline = {
     const s = this.cur();
     const isTrip = Planner.isTrip(s.mode);
     if (typeof AutoNav !== 'undefined') AutoNav.navStarted(s);
+    if (typeof Alarm !== 'undefined' && Alarm.navGo) Alarm.navGo(s);   // 출발 15분 전부터 누르면 나간 기록 → 홈 '이동 중 · 몇 시 도착'
     Routes.openNav(app, isTrip ? s.trip.accessMode : s.mode, s.origin, isTrip ? s.trip.departStation : s.dest);
   },
 

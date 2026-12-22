@@ -337,6 +337,16 @@ const Planner = {
     return { chained: true, broken: false, prevEndAt };
   },
 
+  /** 이어서 가는 일정의 앞 일정 시각(도착·탑승) — 그 전에는 아직 앞 일정 장소에 없음. 모르면 null */
+  prevStartAt(s) {
+    if (!s || !s.chained || !s.chained.from || s.startNow || typeof State === 'undefined' || !State.get) return null;
+    const p = State.get(s.chained.from);
+    if (!p || (typeof Recur !== 'undefined' && !Recur.occursOn(p, s.date))) return null;
+    const po = typeof Recur !== 'undefined' && Recur.isRepeating(p) && Recur.instance ? Recur.instance(p, s.date) : p;
+    const hm = this.isTrip(po.mode) ? (po.trip && po.trip.departTime) : po.arriveBy;
+    return /^\d{1,2}:\d{2}$/.test(hm || '') ? this.at(s.date, hm) : null;
+  },
+
   /** 앞 일정이 끝나야 나갈 수 있어 늦는 경우 한 줄: '앞 약속 끝(13:20) 바로 나가면 14:15 도착 · 약속보다 15분 늦어요' */
   /** 약속 중 막차 상태 (12-02 점검 M22) — 막차 알람은 11/24에 없앴으니 홈 카드가 대신 알려야 함
    *  'gone': 막차 마감(lastLeaveAt)이 지남 · 'early': 약속이 끝나기 전에 나서야 하고 마감까지 1시간 안 · null: 해당 없음 */
@@ -678,10 +688,15 @@ const Planner = {
     const wakeOn = opt.wake && !dayPrepPlan && prepMin > 0;
     // ('1시간 전'은 기상과 같은 시각이면 그대로 — 준비 60분이면 기상 때 알림 목록에 길안내가 남음)
     const beforeWake = (x, gap) => wakeOn && x.getTime() < plan.wakeAt.getTime() + gap;
+    // 앞 일정에서 이어서 가는 일정: 앞 일정 장소에 닿기도 전(앞 일정 시각 전)에 울리는 '1시간 전'·'30분 전'은 빼기
+    // (12-09 실사용 점검: 18:00 어린이집 픽업 → 18:30 저녁이면, 픽업하러 회사를 나서기도 전인 17:13에
+    //  저녁 일정 '나갈 때 눌러서 바로 길안내'가 와서 누르면 어린이집이 아니라 식당으로 안내될 수 있었음)
+    const prevAt = plan.chained ? this.prevStartAt(s) : null;
+    const beforePrev = x => !!prevAt && x.getTime() < prevAt.getTime();
     // 출발 1시간 전 '다음 일정' 알림: 알림 목록에 남겨 두면 나갈 때 눌러 바로 길안내
-    if (!beforeWake(nextAt, 0)) out.push({ key: 'next', at: nextAt, title: `🚗 출발 1시간 전 · ${hm(plan.departAt)} 출발`,
+    if (!beforeWake(nextAt, 0) && !beforePrev(nextAt)) out.push({ key: 'next', at: nextAt, title: `🚗 출발 1시간 전 · ${hm(plan.departAt)} 출발`,
       body: `${s.title}${dest ? ' · ' + dest : ''}\n나갈 때 눌러서 바로 길안내` });
-    if (!beforeWake(preAt, 5 * 60000 + 1)) out.push({ key: 'pre', at: preAt, title: `출발 30분 전 · ${hm(plan.departAt)} 출발`,
+    if (!beforeWake(preAt, 5 * 60000 + 1) && !beforePrev(preAt)) out.push({ key: 'pre', at: preAt, title: `출발 30분 전 · ${hm(plan.departAt)} 출발`,
       body: `${plan.weather ? plan.weather.tip : '소지품을 챙겨 주세요'}.${packTxt || ' '}${firstLabel}` });
     const bus = this.busLeaveFor(s);
     const busOk = bus && bus < plan.departAt && bus.getTime() > plan.departAt.getTime() - 60 * 60000;

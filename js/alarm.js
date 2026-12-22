@@ -664,11 +664,25 @@ const Alarm = {
       return mode === 'taxi' || !!(to && isFinite(to.lat));
     } catch (e) { return false; }
   },
+  /** 타임라인·하루 동선의 '길안내 시작'을 출발 15분 전부터 누르면 = 실제로 나간 시각 (차 자동 길안내와 같은 기준)
+   *  12-23 실사용 점검: 회의가 늦게 끝나 출발 알람을 놓친 직장인이 홈 카드 → 타임라인 → '길안내 시작'으로 나갔는데
+   *  지하철 안에서 앱을 열면 홈이 계속 '지금 나가면 20:13 도착 · 43분 늦어요'였음 (제때 가는 중인데) */
+  navGo(s) {
+    if (!s || !s.dest || Planner.isTrip(s.mode)) return;
+    try {
+      const p = Planner.compute(s);
+      if (p && p.departAt && Date.now() >= p.departAt.getTime() - 15 * 60000) this.habitMark(s.occId || s.id, 'go', 'btn');
+    } catch (e) { }
+  },
   /** src: 'btn'(지금 출발 버튼)·'car'(차에서 자동 길안내) = 실제로 나간 시각. 없으면 출발 알람을 끈 시각(추정) */
   habitMark(sid, what, src) {
     if (!sid) return;
     let s = null; try { s = Recur.resolve(sid); } catch (e) {}
-    if (!s || s.chained || Planner.isTrip(s.mode)) return;
+    if (!s || Planner.isTrip(s.mode)) return;
+    // 이어서 가는 일정은 준비 시간 기록(기상~출발)은 없지만, '지금 출발'·차 자동 길안내로 실제로 나간 기록은 남김
+    // → 홈 카드가 '이동 중'으로 바뀜 (12-16 실사용 점검: 회사에서 바로 저녁 약속에 '지금 출발'을 눌렀는데
+    //   가는 지하철 안에서도 홈이 계속 '지금 나가면 19:08 도착 · 8분 늦어요'였음)
+    if (s.chained && !(what === 'go' && src)) return;
     let plan; try { plan = Planner.compute(s); } catch (e) { return; }
     const now = Date.now(), ref = (what === 'up' ? plan.wakeAt : plan.departAt).getTime();
     if (Math.abs(now - ref) > 90 * 60000) return; // 엉뚱한 때 누른 건 기록 안 함
