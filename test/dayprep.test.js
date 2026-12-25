@@ -60,9 +60,9 @@ console.log('✓ 집이 아닌 곳에서 출발: 바로 출발 · 준비 알람 
 
 // 2) 시간 바퀴 시작 시각
 const now = new Date(2030, 11, 9, 12, 10);
-assert.deepStrictEqual(TimePick.startAt({ value: '09:00', kind: 'arrive', now }), [14, 0]);
+assert.deepStrictEqual(TimePick.startAt({ value: '09:00', kind: 'arrive', now }), [9, 0]);            // 칸에 보이는 값(기본 09:00)에서 시작 (12/25)
 assert.deepStrictEqual(TimePick.startAt({ value: '', kind: 'arrive', now }), [14, 0]);
-assert.deepStrictEqual(TimePick.startAt({ value: '09:00', kind: 'arrive', now: new Date(2030, 11, 9, 12, 40) }), [15, 0]);
+assert.deepStrictEqual(TimePick.startAt({ value: '', kind: 'arrive', now: new Date(2030, 11, 9, 12, 40) }), [15, 0]);
 assert.deepStrictEqual(TimePick.startAt({ value: '', kind: 'arrive', now: new Date(2030, 11, 9, 22, 50) }), [1, 0]);
 assert.deepStrictEqual(TimePick.startAt({ value: '19:00', kind: 'arrive', now }), [19, 0]);          // 고른 값은 그대로
 assert.deepStrictEqual(TimePick.startAt({ value: '09:00', kind: 'arrive', fresh: false, now }), [9, 0]); // 수정 중인 09:00 약속은 그대로

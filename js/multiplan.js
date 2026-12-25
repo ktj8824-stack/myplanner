@@ -9,6 +9,8 @@
    ========================================================================= */
 const MultiPlan = {
   toMin(hm) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; },
+  /** '14:00' → '오후 2:00' */
+  hmKo(v) { const m = this.toMin(String(v || '').slice(0, 5)); if (m == null) return ''; const h = Math.floor(m / 60); return `${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}:${String(m % 60).padStart(2, '0')}`; },
   hm(min) { const m = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; },
   up5(m) { return Math.ceil(m / 5) * 5; },
   down5(m) { return Math.floor(m / 5) * 5; },
@@ -83,6 +85,16 @@ const MultiPlan = {
       const due = Planner.at(d.date, d.arriveBy);
       return Math.max(0, Math.round((due - p.departAt) / 60000));
     } catch (e) { return (d.route && d.route.travelMin || 30) + 10; }
+  },
+  /** 화면에 보일 이동 시간: 저장 뒤 하루 동선과 같은 값 (출퇴근 시간 버스·걷기 보정 등 Planner 보정 반영) — 12/24 점검: 미리보기 27분, 하루 동선 34분 */
+  shownTravel(st, i, start, rt) {
+    if (!rt) return null;
+    try {
+      const d = this.draft(st, i, start, { ...rt });
+      if (rt._mode) d.mode = rt._mode;
+      const p = Planner.compute(d);
+      return p.route && p.route.travelMin != null ? p.route.travelMin : rt.travelMin;
+    } catch (e) { return rt.travelMin; }
   },
   autoStay(st, i) {
     const x = st.stops[i];
@@ -172,6 +184,8 @@ const MultiPlanView = {
   draw() {
     const s = this.st, dur = v => Register.durShort(v);
     const modes = [['car', '자가용'], ['transit', '대중교통'], ['taxi', '택시']];
+    // 12/25: 시간 칸 글자를 '오후 2:00'처럼 직접 보여 줌 (12/24 점검: 칸이 좁아 오전/오후가 잘리고 '02:00'만 보였음)
+    const tFace = (v, attrs) => `<span class="tp-face"><input class="input" type="time" data-tp value="${U.esc(v || '')}" ${attrs}><span class="tp-lab${v ? '' : ' empty'}" aria-hidden="true">${v ? MultiPlan.hmKo(v) : '시간 고르기'}</span></span>`;
     const placeBtn = (p, onclick, ph, icon) => `<button class="input place-btn mp-place ${p ? '' : 'empty'}" onclick="${onclick}">${U.icon(icon)} <span>${p ? `<b>${U.esc(p.name)}</b>${p.address ? `<small>${U.esc(p.address)}</small>` : ''}` : `<span class="muted">${ph}</span>`}</span></button>`;
     App.setMain(`
       <header class="subhead"><button class="back" onclick="MultiPlanView.back()" aria-label="뒤로"></button><h1>하루 일정 한 번에</h1><span></span></header>
@@ -189,7 +203,7 @@ const MultiPlanView = {
           <div class="mp-sh"><span class="mp-n">${i + 1}</span>${placeBtn(x.place, `MultiPlanView.pickStop(${i})`, '갈 곳 검색', 'pin')}</div>
           <div class="mp-tm">
             <label class="mp-fx"><span>약속 시간 <em>(선택)</em></span>
-              <span class="mp-fxin"><input class="input" type="time" data-tp value="${U.esc(x.fixed)}" onchange="MultiPlanView.setStop(${i},'fixed',this.value)">${x.fixed ? `<button class="mp-x" onclick="MultiPlanView.setStop(${i},'fixed','')" aria-label="약속 시간 지우기">✕</button>` : ''}</span></label>
+              <span class="mp-fxin">${tFace(x.fixed, `aria-label="${i + 1}번 약속 시간" onchange="MultiPlanView.setStop(${i},'fixed',this.value)"`)}${x.fixed ? `<button class="mp-x" onclick="MultiPlanView.setStop(${i},'fixed','')" aria-label="약속 시간 지우기">✕</button>` : ''}</span></label>
           </div>
           <div class="mp-stay"><span>머무는 시간</span>
             <div class="seg one-row">${this.STAYS.map(v => `<button class="${Number(x.stay) === v ? 'on' : ''}" onclick="MultiPlanView.setStop(${i},'stay',${v})">${dur(v)}</button>`).join('')}</div></div>
@@ -204,7 +218,7 @@ const MultiPlanView = {
       ${s.stops.length < this.MAX ? `<button class="btn mp-add" onclick="MultiPlanView.add()">＋ 갈 곳 추가</button>` : ''}
       <div class="card mp-first" id="mpFirst" hidden>
         <label class="lbl">약속 시간이 하나도 없어요 · 첫 장소 도착</label>
-        <input class="input" type="time" data-tp value="${s.firstStart}" onchange="MultiPlanView.set('firstStart', this.value || '10:00')">
+        ${tFace(s.firstStart, `aria-label="첫 장소 도착 시간" onchange="MultiPlanView.set('firstStart', this.value || '10:00')"`)}
       </div>
       <div id="mpResult" class="mp-result" aria-live="polite"></div>
       <div class="cta-bar"><button id="mpSave" class="btn primary big" onclick="MultiPlanView.save()" disabled>일정 ${s.stops.length}개 등록</button></div>
@@ -263,7 +277,8 @@ const MultiPlanView = {
       const rt = r.routes[i], row = r.rows[i];
       const m = rt && rt._mode === 'walk' ? 'walk' : s.mode;
       const src = !rt ? '어림' : rt.source === 'estimate' ? '거리로 어림' : rt.source === 'tmap' ? '그 시각 교통 예상' : '';
-      return `<li class="mp-mvl">${U.modeIcon(m)} ${Planner.MODES[m] ? Planner.MODES[m].label : ''} <b>${rt ? dur(rt.travelMin) : '?'}</b>${src ? ` <small>${src}</small>` : ''}<small> · 여유 포함 ${dur(row.gap)} 전 출발</small></li>`;
+      const tm = MultiPlan.shownTravel(s, i, row.start, rt);
+      return `<li class="mp-mvl">${U.modeIcon(m)} ${Planner.MODES[m] ? Planner.MODES[m].label : ''} <b>${tm != null ? dur(tm) : '?'}</b>${src ? ` <small>${src}</small>` : ''}<small> · 여유 포함 ${dur(row.gap)} 전 출발</small></li>`;
     };
     let h = `<div class="card"><h3 class="mp-h">이렇게 움직이면 돼요</h3>`;
     if (ex.length) h += `<p class="mp-note warn">이 날 이미 있는 일정 ${ex.length}개: ${ex.slice(0, 3).map(x => `${U.esc(x.arriveBy || '')} ${U.esc(x.title)}`).join(' · ')}${ex.length > 3 ? ' …' : ''} — 등록하면 하루 동선에서 앞뒤 이동을 다시 맞춰요</p>`;

@@ -252,7 +252,7 @@ const Home = {
     if (!el) return;
     const st = await Alarm.permissionState();
     if (st !== 'granted' && st !== 'unsupported') {
-      el.innerHTML = `<button class="notice warn" onclick="Alarm.requestPermission().then(()=>Home.render())">${Ico('bell')} 알림이 꺼져 있어요. 눌러서 허용해 주세요</button>`;
+      el.innerHTML = `<button class="notice warn" onclick="Alarm.enableNotifications()">${Ico('bell')} 알림이 꺼져 있어요. 눌러서 허용해 주세요</button>`;
       return false;
     }
     const ns = await Alarm.nativeStatus();

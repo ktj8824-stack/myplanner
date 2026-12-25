@@ -368,11 +368,15 @@ const DayView = {
       const home = State.settings.home, baseId = s.baseId || s.id;
       const canStop = !!(x.prev && !trip && !s._shared && !s.startNow && x.prevPlace && x.start.getTime() > now);
       let freeShown = false;
+      const detour = x.prev ? DayPlan.homeDetour(x, home) : null;
       if (x.prev) {
         if (x.conflict && x.lateMin) {
           h += `<div class="dv-gap bad">⚠️ ${U.esc(Planner.chainLateLine(plan, s))}</div>`;
         } else if (x.conflict) {
           h += `<div class="dv-gap bad">⚠️ 앞 일정 ${x.knownEnd ? '끝나기' : '시작하기'} 전에 출발해야 해요${x.canChain ? ' · 앞 일정 장소에서 출발하면 줄어들 수 있어요' : ''}</div>`;
+        } else if (detour) {
+          // 12/25: 경유지(들렀다 가기)를 넣었으면 그 시간은 이미 채운 것 — '빈 시간' 카드·채우기를 또 띄우지 않음 (12/24 점검)
+          freeShown = true;
         } else if (x.knownEnd && x.gapMin < 5) {
           // 12/05: 앞 일정이 끝나자마자 출발(예: 픽업 10분 → 바로 저녁)이면 '빈 시간 0분' 상자를 띄우지 않음
           freeShown = true;
@@ -389,7 +393,6 @@ const DayView = {
         }
         // 12/03: '앞 일정 시작부터 … 뒤 출발 · 앞 약속 끝나는 시간 넣기'·'○○에서 바로 출발로 바꾸기'는 없앰 (자동으로 앞 일정 장소에서 출발)
       }
-      const detour = x.prev ? DayPlan.homeDetour(x, home) : null;
       if (detour) h += this.detourRows(x, i, detour, next, past);
       else if (canStop && !freeShown) {
         // 앞 일정 끝나는 시간을 몰라 빈 시간 카드가 없을 때: 같은 '채우기'를 긴 줄 버튼으로
@@ -422,7 +425,6 @@ const DayView = {
         ${list.some(x => x.conflict) ? '<div class="info"><span>⚠️ 시간이 겹치는 일정이 있어요</span></div>' : ''}
       </div>
       ${list.length ? `<div class="card" style="padding:12px 18px"><div class="tl">${rows}</div></div>` : ''}
-      <p class="muted small" style="margin:0 4px 12px">일정에 <b>끝나는 시간</b>을 넣으면 사이 여유 시간을 더 정확히 계산해요.</p>
       <button class="btn primary big" onclick="App.navigate('register',{date:'${ymd}'})">＋ 이 날 일정 추가</button>
       <button class="btn big mp-entry" onclick="App.navigate('multiplan',{date:'${ymd}',from:'day',fresh:true})"><span>🗺️ 여러 곳 한 번에 짜기</span><small>갈 곳만 순서대로 넣으면 출발·도착 자동 계산</small></button>
     `);

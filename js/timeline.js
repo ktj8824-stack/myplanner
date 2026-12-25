@@ -60,7 +60,7 @@ const Timeline = {
       ${State.byDate(s.date).length > 1 ? Home.dayStrip(s.date, 'timeline:' + (s.occId || s.id)) : ''}
       ${plan.weather ? `<div class="note">${U.esc(Weather.label(plan))}</div>` : ''}
       ${Planner.rideFor(s) ? `<div class="note live">🚌 ${U.esc(Live.rideLabel(s))}</div>` : (Planner.rideLeg(s) && Routes.proxy() && !s.alarmOff ? `<div class="note dim">🚌 출발 1시간 전부터 실시간 버스 위치로 타는 시간을 다시 계산해요</div>` : '')}
-      ${plan.live ? `<div class="note live">📡 ${U.esc(Live.label(s))}</div>` : (Planner.liveLeg(s) && Routes.can('tmap') && !s.alarmOff ? `<div class="note dim">📡 기상 20분 전·출발 30분 전에 실시간 교통으로 다시 계산해요</div>` : '')}
+      ${plan.live ? `<div class="note live">📡 ${U.esc(Live.label(s))}</div>` : (Planner.liveLeg(s) && Routes.can('tmap') && !s.alarmOff ? `<div class="note dim">📡 ${plan.chained || !s.prepMin ? '' : Planner.wakeWord(plan) + ' 20분 전·'}출발 30분 전에 실시간 교통으로 다시 계산해요</div>` : '')}
       ${plan.warnings.map(w => `<div class="note">⚠️ ${U.esc(w)}</div>`).join('')}
       <div id="busCard"></div>
 
@@ -730,12 +730,12 @@ const Settings = {
   pickHome() {
     PlacePicker.open('집 주소', p => { State.settings.home = { ...p, name: p.name === '현재 위치' ? '집' : p.name }; State.save(); this.render(); }, { allowHome: false });
   },
-  async perm() { const ok = await Alarm.requestPermission(); U.toast(ok ? '알림이 허용되어 있어요.' : '휴대폰 설정에서 알림을 허용해 주세요.'); this.alarmCheck(); },
+  async perm() { if (await Alarm.enableNotifications()) this.alarmCheck(); },
   async testReal() {
     const ok = await Alarm.testNative(60);
     U.toast(ok ? '1분 뒤에 알람이 울려요. 지금 화면을 꺼 보세요' : '테스트 알람을 맞추지 못했어요. 위 항목을 먼저 확인해 주세요');
   },
-  test() { Alarm.showRinging('⏰ 알람 미리 듣기', '이런 소리로 깨워 드려요.', ''); },
+  test() { Alarm.showRinging('⏰ 알람 미리 듣기', '이런 소리로 깨워 드려요.', '', 'preview'); },
   async reset() {
     if (!confirm('모든 일정을 지울까요? 되돌릴 수 없어요.')) return;
     // 내 일정은 지운 것으로 기록해서 로그인한 다른 기기·서버에서도 지워지게 (공유받은 일정은 남김)

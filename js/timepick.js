@@ -64,7 +64,8 @@ const TimePick = {
   startAt({ value = '', kind = '', arrive = '', fresh = true, now = new Date() } = {}) {
     const ok = t => /^\d{1,2}:\d{2}/.test(t || '');
     const hm = t => [+t.split(':')[0], +t.split(':')[1].slice(0, 2)];
-    if (kind === 'arrive' && fresh && (!ok(value) || value.slice(0, 5) === '09:00')) {
+    // 12/25: 칸이 비어 있을 때만 '지금+2시간'을 제안. 칸에 보이는 값(예: 기본값 내일 오전 9:00)이 있으면 그 값에서 시작 (12/24 점검: 칸과 바퀴가 달랐음)
+    if (kind === 'arrive' && fresh && !ok(value)) {
       const t = new Date(now.getTime() + 2 * 3600000);
       return [(t.getHours() + (t.getMinutes() >= 30 ? 1 : 0)) % 24, 0];
     }
@@ -140,8 +141,8 @@ const TimePick = {
     if (date && date < this.ymd(start)) { const [y, m, d] = date.split('-').map(Number); start.setTime(new Date(y, m - 1, d).getTime()); }
     const days = [];
     for (let i = 0; i < 400; i++) { const d = new Date(start); d.setDate(start.getDate() + i); days.push(this.ymd(d)); }
-    // 새 일정(기본값 그대로)이면 바퀴는 '지금+2시간'이 있는 날에서 시작 (낮에 열면 오늘, 밤 10시 넘으면 내일)
-    const freshDefault = fresh && (!time || time.slice(0, 5) === '09:00');
+    // 시간이 비어 있는 새 일정만 '지금+2시간'이 있는 날에서 시작. 칸에 보이는 날짜·시간이 있으면 그대로 (12/25)
+    const freshDefault = fresh && !time;
     const startDay = freshDefault ? this.ymd(new Date(Date.now() + 2.5 * 3600000)) : (date || today);
     const di = Math.max(0, days.indexOf(startDay));
     const [h, m] = this.startAt({ value: time, kind: 'arrive', fresh });
