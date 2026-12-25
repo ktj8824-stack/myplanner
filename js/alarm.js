@@ -128,6 +128,49 @@ const Alarm = {
     if (N) { try { await N.openSettings({ which }); } catch (e) { U.toast('설정을 열 수 없어요.'); } }
   },
 
+  /** 알림 켜기: 허용 창을 띄우고, 이미 거절해서 창이 안 뜨면 휴대폰 설정으로 안내 */
+  async enableNotifications() {
+    let ok = false;
+    try { ok = await this.requestPermission(); } catch (e) { }
+    if (ok) { this._permGranted(); return true; }
+    this.permHelp();
+    return false;
+  },
+  _permGranted() {
+    if (Sheet.isOpen() && document.querySelector('.perm-sheet')) Sheet.close();
+    U.toast('알림을 켰어요.');
+    this.rescheduleAll();
+    if (App.current === 'home') Home.render();
+    else if (App.current === 'settings' && typeof Settings !== 'undefined' && Settings.alarmCheck) Settings.alarmCheck();
+  },
+  _plat() { const C = window.Capacitor; return C && C.getPlatform ? C.getPlatform() : 'web'; },
+  /** 한 번 거절하면 휴대폰이 허용 창을 다시 안 띄움 → 직접 켜는 길 안내 */
+  permHelp() {
+    const plat = this._plat();
+    const steps = plat === 'ios' ? '설정 → 마이플래너 → 알림 → <b>알림 허용</b> 켜기'
+      : plat === 'android' ? '설정 → 애플리케이션 → 마이플래너 → 알림 → <b>켜기</b>'
+      : '주소창 왼쪽 자물쇠(또는 ⓘ) 누르기 → 알림 → <b>허용</b>';
+    Sheet.open(`
+      <div class="sheet-head"><b>🔔 알림이 꺼져 있어요</b><button class="x" aria-label="닫기" onclick="Sheet.close()">✕</button></div>
+      <p class="small">알림을 한 번 거절하면 휴대폰이 허용 창을 다시 띄워 주지 않아요. 설정에서 직접 켜 주세요. 꺼져 있으면 기상·출발 알람이 울리지 않아요.</p>
+      <div class="perm-steps">${steps}</div>
+      ${plat === 'web' ? '' : `<button class="btn primary big" onclick="Alarm.openNotiSettings()">설정 열기</button>`}
+      <button class="btn ghost big" onclick="Sheet.close()">닫기</button>`, 'perm-sheet');
+    if (!this._permVis) {   // 설정에서 켜고 돌아오면 바로 반영
+      this._permVis = true;
+      document.addEventListener('visibilitychange', async () => {
+        if (document.hidden || !document.querySelector('#sheet.show .perm-sheet')) return;
+        if ((await this.permissionState()) === 'granted') this._permGranted();
+      });
+    }
+  },
+  async openNotiSettings() {
+    const N = this.native();
+    if (N) { try { await N.openSettings({ which: 'notifications' }); return; } catch (e) { } }
+    if (this._plat() === 'ios') { window.location.href = 'app-settings:'; return; }   // 아이폰: 이 앱의 설정 화면
+    U.toast('휴대폰 설정에서 알림을 켜 주세요.');
+  },
+
   /* ---------- 예약 ---------- */
   /** 앞으로 HORIZON_DAYS일 안의 모든 일정 회차 알람 */
   collect(days = this.HORIZON_DAYS) {
@@ -467,7 +510,8 @@ const Alarm = {
         <div class="ring-time">${U.hm(new Date())}</div>
         <div class="ring-title">${U.esc(title)}</div>
         <div class="ring-body">${U.esc(body)}</div>
-        ${kind === 'depart' && this._canGoNow(scheduleId) ? `<button class="btn primary big" onclick="Alarm.goNow()">지금 출발 · 길안내</button>
+        ${kind === 'preview' ? `<button class="btn primary big" onclick="Alarm.stop(false)">확인</button>`
+          : kind === 'depart' && this._canGoNow(scheduleId) ? `<button class="btn primary big" onclick="Alarm.goNow()">지금 출발 · 길안내</button>
         <button class="btn ghost" onclick="Alarm.stop(true)">일정 보기</button>` : `<button class="btn primary big" onclick="Alarm.stop(true)">확인 · 일정 보기</button>`}
         ${this._fallbackSnooze(kind, scheduleId)}
       </div>`;
@@ -561,6 +605,8 @@ const Alarm = {
   SNOOZE_MIN: 5,
 
   _fallbackSnooze(kind, id) {
+    // 알람 미리 듣기: 버튼 모양만 보여 주고 실제로 예약하지 않음 (2026-12-24 점검: 5분 뒤 진짜 알림이 왔음)
+    if (kind === 'preview') return `<button class="btn ghost" onclick="Alarm.previewSnooze()">5분 뒤 다시 알림</button>`;
     let lim = null, s = null;
     if (kind === 'depart' && id) { try { s = Recur.resolve(id); lim = this.snoozeBlocked(s); } catch (e) { } }
     if (s && this.lateMessage(s)) return `<button class="btn ghost" onclick="Alarm.lateShare()">늦는다고 알리기 ›</button>`;
@@ -577,8 +623,14 @@ const Alarm = {
     Routes.openNav('kakaot');
   },
 
+  previewSnooze() {
+    this.stop(false);
+    U.toast('미리 듣기라 다시 울리지 않아요. 실제 알람에서는 5분 뒤 다시 울려요');
+  },
+
   async snooze() {
     const id = this._ringId, kind = this._ringKind;
+    if (kind === 'preview') return this.previewSnooze();
     if (kind === 'depart') {
       let s0 = null; try { s0 = Recur.resolve(id); } catch (e) { }
       const lim = this.snoozeBlocked(s0);

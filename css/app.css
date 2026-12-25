@@ -1249,3 +1249,17 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .mp-note.warn { color: #B3541E; margin: 0 0 8px; }
 .mp-entry { width: 100%; margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; height: auto; padding: 12px; }
 .mp-entry small { font-weight: 400; font-size: 12.5px; color: var(--sub, #6B7684); }
+
+/* 알림 다시 켜기 안내 */
+.perm-sheet .perm-steps { background: var(--fill); border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px; font-size: 15px; line-height: 1.5; }
+.perm-sheet .btn.big + .btn.big { margin-top: 8px; }
+
+/* 시간 칸: 칸 글자를 '오후 2:00'으로 직접 보여 줌 (폰마다 기본 표시가 달라 잘리던 문제) */
+.tp-face { position: relative; display: inline-block; }
+.tp-face .input { color: transparent; caret-color: transparent; }
+.tp-face .input::-webkit-datetime-edit { color: transparent; }
+.tp-face .input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+.tp-face .tp-lab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; font-weight: 700; color: var(--ink); font-size: 15px; white-space: nowrap; }
+.tp-face .tp-lab.empty { color: var(--faint); font-weight: 400; }
+.mp-first .tp-face { display: block; }
+.mp-first .tp-face .input { width: 100%; }
